@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ru" data-lang="ru" data-title-ru="Платинум — автономное производство" data-title-en="Platinum — autonomous production">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Платинум — автономное производство</title>
+  <meta name="description" content="ИИ-агенты ведут производство от тендера до отгрузки и сами принимают решения с низким риском. Запуск в производство утверждает инженер. Модель и данные остаются внутри контура предприятия.">
+  <meta name="theme-color" content="#f2f3f4">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="icon" type="image/svg+xml" href="assets/platinum-logo.svg">
+  <link rel="preload" href="assets/fonts/golos-text-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/darkroom.css">
+  <script type="importmap">{ "imports": { "three": "./assets/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<a class="skip" href="#main"><span lang="ru">К&nbsp;содержанию</span><span lang="en">Skip to content</span></a>
+<header class="top">
+  <a class="brand" href="./" aria-label="Платинум — на главную" data-label-ru="Платинум — на главную" data-label-en="Platinum — home">
+    <span class="mark" aria-hidden="true"><img class="mark-c" src="assets/platinum-logo.svg" alt="" width="30" height="26"><img class="mark-w" src="assets/platinum-logo.svg" alt="" width="30" height="26"></span>
+    <span>Платинум</span>
+  </a>
+  <nav class="tabs" aria-label="Разделы сайта" data-label-ru="Разделы сайта" data-label-en="Site sections">
+    <a class="tab" href="./" aria-current="page"><span lang="ru">Главная</span><span lang="en">Home</span></a>
+    <a class="tab" href="platina/"><span lang="ru">Платина</span><span lang="en">Platina</span></a>
+    <a class="tab" href="audit/"><span lang="ru">Аудит</span><span lang="en">Audit</span></a>
+    <a class="tab" href="people/"><span lang="ru">Люди</span><span lang="en">People</span></a>
+  </nav>
+  <span class="meter" aria-hidden="true">
+    <span class="meter-cells"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="meter-lbl"><span lang="ru">свет</span><span lang="en">light</span></span>
+    <b class="meter-val">100&nbsp;%</b>
+  </span>
+  <div class="top-actions">
+    <button class="lang" type="button" aria-label="Switch language / Сменить язык"><span lang="ru">EN</span><span lang="en">RU</span></button>
+    <a class="pill" href="audit/#request"><span lang="ru">Заказать&nbsp;аудит</span><span lang="en">Request an&nbsp;audit</span></a>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- HERO: the plant with the lights still on -->
+<section class="hero" id="hero" aria-labelledby="hero-title">
+  <canvas class="room" aria-hidden="true"></canvas>
+  <div class="room-fallback" aria-hidden="true"></div>
+  <div class="hero-copy">
+    <h1 id="hero-title" class="display">
+      <span lang="ru"><span class="ln">Производство</span> <span class="ln">ведут <span class="nw">ИИ-агенты</span>.</span></span>
+      <span lang="en"><span class="ln">AI agents operate</span> <span class="ln">the factory.</span></span>
+    </h1>
+    <p class="hero-sub"><span lang="ru">От&nbsp;тендера до&nbsp;отгрузки агенты сами принимают решения с&nbsp;низким риском. Запуск в&nbsp;производство утверждает инженер.</span><span lang="en">From tender to shipment, agents make low-risk decisions on their own. An engineer approves the release to production.</span></p>
+  </div>
+  <a class="scroll-cue" href="#pipeline"><span lang="ru">Операция переходит к&nbsp;агентам&nbsp;— в&nbsp;цехе гаснет&nbsp;свет</span><span lang="en">With every operation handed to the agents, a light goes&nbsp;out</span></a>
+</section>
+
+<!-- PROCESS: one order, ten operations -->
+<section class="pipeline" id="pipeline" aria-labelledby="pipe-title">
+  <div class="pipe-sticky">
+    <div class="pipe-head">
+      <h2 id="pipe-title" class="display-2"><span lang="ru">Один заказ. Десять операций. Одно решение человека.</span><span lang="en">One order. Ten operations. One human decision.</span></h2>
+      <p class="legend">
+        <span class="badge now"><span lang="ru">сегодня</span><span lang="en">today</span></span><span lang="ru">агент выполняет ежедневно, критичные шаги подтверждает сотрудник</span><span lang="en">the agent does it daily; an employee confirms critical&nbsp;steps</span>
+        <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span><span lang="ru">полная автономность</span><span lang="en">full autonomy</span>
+      </p>
+    </div>
+    <div class="pipe-viewport">
+      <ol class="pipe-track">
+        <li class="st" data-status="now">
+          <span class="st-n">01</span>
+          <h3><span lang="ru">Тендер</span><span lang="en">Tender</span></h3>
+          <p><span lang="ru">Анализ закупки и&nbsp;ТЗ. Рекомендация по&nbsp;участию с&nbsp;обоснованием.</span><span lang="en">Tender and specification review. A bid recommendation with its reasoning.</span></p>
+          <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, аналитик</span><span lang="en">AI agent, analyst</span></p>
+          <span class="badge now"><span lang="ru">сегодня</span><span lang="en">today</span></span>
+        </li>
+        <li class="st" data-status="goal">
+          <span class="st-n">02</span>
+          <h3><span lang="ru">Расчёт</span><span lang="en">Costing</span></h3>
+          <p><span lang="ru">Себестоимость и&nbsp;цена с&nbsp;разбивкой по&nbsp;статьям затрат.</span><span lang="en">Cost and price, itemised by cost&nbsp;line.</span></p>
+          <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, сметчик</span><span lang="en">AI agent, estimator</span></p>
+          <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
+        </li>
+        <li class="st" data-status="goal">
+          <span class="st-n">03</span>
+          <h3><span lang="ru">Финансы</span><span lang="en">Finance</span></h3>
+          <p><span lang="ru">Счета, авансы, платежи поставщикам. Деньги движутся вместе с&nbsp;заказом.</span><span lang="en">Invoices, advances, supplier payments. Money moves with the&nbsp;order.</span></p>
+          <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, финансист</span><span lang="en">AI agent, finance</span></p>
+          <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
+        </li>
+        <li class="st" data-status="goal">
+          <span class="st-n">04</span>
+          <h3><span lang="ru">Конструирование</span><span lang="en">Design</span></h3>
+          <p><span lang="ru"><span class="nw">3D-модель</span> в&nbsp;CAD и&nbsp;конструкторская документация по&nbsp;чертежу заказчика. Контроль редакций.</span><span lang="en">3D CAD model and design documentation from the customer’s drawing. Revision control.</span></p>
+          <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, конструктор</span><span lang="en">AI agent, design engineer</span></p>
+          <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
+        </li>
+        <li class="st" data-status="goal">
+          <span class="st-n">05</span>
+          <h3><span lang="ru">Технология</span><span lang="en">Process engineering</span></h3>
+          <p><span lang="ru">Управляющая программа (<span class="nw">G-код</span>) или&nbsp;рецептура. Обязательная симуляция до&nbsp;запуска.</span><span lang="en">CNC program (<span class="nw">G-code</span>) or recipe. Mandatory simulation before release.</span></p>
+          <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, технолог</span><span lang="en">AI agent, process engineer</span></p>
+          <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
+        </li>
+        <li class="st" data-status="now">
+          <span class="st-n">06</span>
+          <h3><span lang="ru">Снабжение</span><span lang="en">Procurement</span></h3>
+          <p><span lang="ru">Контроль остатков, закупка сырья. Мобильный робот доставляет заготовку к&nbsp;станку.</span><span lang="en">Stock control and raw material purchasing. A mobile robot delivers the blank to the machine.</span></p>
+          <p class="st-who"><span class="who-ico robot" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span> и&nbsp;мобильный&nbsp;робот</span><span lang="en">AI agent and mobile&nbsp;robot</span></p>
+          <span class="badge now"><span lang="ru">сегодня: контроль остатков</span><span lang="en">today: stock control</span></span>
+        </li>
+        <li class="st st-human" data-status="human">
+          <span class="st-n">07</span>
+          <h3><span lang="ru">Решение</span><span lang="en">Decision</span></h3>
+          <p><span lang="ru">Утверждение запуска в&nbsp;производство. Единственная операция, которая остаётся за&nbsp;человеком.</span><span lang="en">Approval of release to production. The only operation that stays with a person.</span></p>
+          <p class="st-who"><span class="who-ico human" aria-hidden="true"></span><span lang="ru">Инженер</span><span lang="en">Engineer</span></p>
+          <span class="badge human"><span lang="ru">всегда</span><span lang="en">always</span></span>
+        </li>
+        <li class="st" data-status="goal">
+          <span class="st-n">08</span>
+          <h3><span lang="ru">Производство</span><span lang="en">Production</span></h3>
+          <p><span lang="ru">Манипулятор устанавливает заготовку, станок ведёт обработку, датчики контролируют каждую деталь.</span><span lang="en">A robot arm loads the blank, the machine cuts, sensors check every&nbsp;part.</span></p>
+          <p class="st-who"><span class="who-ico robot" aria-hidden="true"></span><span lang="ru">Роботы и&nbsp;станки</span><span lang="en">Robots and machine&nbsp;tools</span></p>
+          <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
+        </li>
+        <li class="st" data-status="goal">
+          <span class="st-n">09</span>
+          <h3><span lang="ru">Упаковка</span><span lang="en">Packing</span></h3>
+          <p><span lang="ru">Укладка, маркировка, сверка количества.</span><span lang="en">Stacking, labelling, count&nbsp;check.</span></p>
+          <p class="st-who"><span class="who-ico robot" aria-hidden="true"></span><span lang="ru">Робот-упаковщик</span><span lang="en">Packing&nbsp;robot</span></p>
+          <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
+        </li>
+        <li class="st" data-status="goal">
+          <span class="st-n">10</span>
+          <h3><span lang="ru">Отгрузка</span><span lang="en">Shipping</span></h3>
+          <p><span lang="ru">Транспорт заказан до&nbsp;конца обработки.</span><span lang="en">Transport is booked before machining&nbsp;ends.</span></p>
+          <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>,&nbsp;логист</span><span lang="en">AI agent, logistics</span></p>
+          <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
+        </li>
+      </ol>
+      <div class="pipe-wire" aria-hidden="true"><span class="pipe-packet"></span></div>
+    </div>
+    <div class="pipe-outro">
+      <p class="outro-big"><span lang="ru">Производству не&nbsp;нужен&nbsp;свет.</span><span lang="en">Production needs no&nbsp;light.</span></p>
+      <p class="outro-lines"><span lang="ru">Свет нужен людям. Агентам и&nbsp;станкам&nbsp;—&nbsp;нет.<br>Так работает тёмный цех.<br>За&nbsp;человеком остаётся одно решение&nbsp;— запуск.</span><span lang="en">Light is for people. Agents and machines work without it.<br>This is a dark factory.<br>One decision stays with a person: the release.</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- DECISION: the one human step -->
+<section class="gate" id="gate" aria-labelledby="gate-title">
+  <div class="gate-lamp" aria-hidden="true"></div>
+  <h2 id="gate-title" class="display-2"><span lang="ru">Человек утверждает только необратимое.</span><span lang="en">A person approves only what cannot be undone.</span></h2>
+  <div class="gate-body">
+    <p class="gate-lead"><span lang="ru">Ошибку в&nbsp;документе агент исправит за&nbsp;минуты. Ошибку в&nbsp;металле не&nbsp;исправить. Поэтому инженер утверждает заказ до&nbsp;запуска.</span><span lang="en">An agent fixes a document error in minutes. An error in metal cannot be fixed. So an engineer approves the order before release.</span></p>
+    <div class="gate-checks">
+      <p class="gate-checks-title"><span lang="ru">Перед утверждением заказ проходит автоматические проверки:</span><span lang="en">Before approval, every order passes automatic checks:</span></p>
+      <ul>
+        <li><span lang="ru">симуляция процесса и&nbsp;проверка на&nbsp;столкновения</span><span lang="en">process simulation and collision&nbsp;check</span></li>
+        <li><span lang="ru">сверка допусков с&nbsp;действующей редакцией чертежа</span><span lang="en">tolerances checked against the current drawing revision</span></li>
+        <li><span lang="ru">наличие сырья и&nbsp;оснастки</span><span lang="en">raw material and tooling on&nbsp;hand</span></li>
+        <li><span lang="ru">расходы сверх лимита&nbsp;— на&nbsp;согласование ответственному сотруднику</span><span lang="en">spend over the limit goes to the responsible employee</span></li>
+      </ul>
+    </div>
+    <p class="gate-today"><span lang="ru">Агент Платина уже работает ежедневно: решения с&nbsp;низким риском принимает сам, а&nbsp;операции с&nbsp;деньгами, данными заказчика и&nbsp;необратимыми последствиями передаёт сотруднику на&nbsp;подтверждение. Цель&nbsp;— одно утверждение перед запуском.</span><span lang="en">The Platina agent already works daily: it makes low-risk decisions on its own and passes anything involving money, customer data or irreversible consequences to an employee for confirmation. The goal: one approval, before release.</span></p>
+  </div>
+</section>
+
+<!-- WHERE: any complex production -->
+<section class="where" id="where" aria-labelledby="where-title">
+  <h2 id="where-title" class="display-2"><span lang="ru">Тёмный цех&nbsp;— для&nbsp;сложного производства.</span><span lang="en">Dark factories are for complex production.</span></h2>
+  <p class="where-lead"><span lang="ru">Там, где ошибка дорога, а&nbsp;повторяемость обязательна.</span><span lang="en">Wherever errors are costly and repeatability is non-negotiable.</span></p>
+  <ul class="where-list">
+    <li><span class="where-glyph g-precision" aria-hidden="true"></span><h3><span lang="ru">Точное машиностроение</span><span lang="en">Precision engineering</span></h3><p><span lang="ru">Станок круглые сутки держит допуски в&nbsp;микроны. Качество не&nbsp;зависит от&nbsp;смены.</span><span lang="en">The machine holds micron tolerances around the clock. Quality does not depend on the&nbsp;shift.</span></p></li>
+    <li><span class="where-glyph g-chem" aria-hidden="true"></span><h3><span lang="ru">Химическая промышленность</span><span lang="en">Chemicals</span></h3><p><span lang="ru">Рецептура, дозирование, журнал партии. Без&nbsp;персонала в&nbsp;опасной&nbsp;зоне.</span><span lang="en">Formulation, dosing, batch record. No staff in the hazardous&nbsp;zone.</span></p></li>
+    <li><span class="where-glyph g-food" aria-hidden="true"></span><h3><span lang="ru">Пищевая промышленность</span><span lang="en">Food production</span></h3><p><span lang="ru">Стерильность: в&nbsp;чистой зоне нет&nbsp;людей.</span><span lang="en">Sterility: no people in the clean&nbsp;zone.</span></p></li>
+    <li><span class="where-glyph g-cloth" aria-hidden="true"></span><h3><span lang="ru">Лёгкая промышленность</span><span lang="en">Apparel</span></h3><p><span lang="ru">Раскрой по&nbsp;лекалам с&nbsp;минимумом отходов. Партии под&nbsp;заказ, а&nbsp;не&nbsp;на&nbsp;склад.</span><span lang="en">Pattern cutting with minimal waste. Batches made to order, not to&nbsp;stock.</span></p></li>
+  </ul>
+</section>
+
+<!-- CONTOUR: everything inside -->
+<section class="fence" id="contour" aria-labelledby="contour-title">
+  <div class="fence-head">
+    <h2 id="contour-title" class="display-2"><span lang="ru">Всё для&nbsp;работы&nbsp;— внутри контура.</span><span lang="en">Everything it needs stays inside the perimeter.</span></h2>
+    <p class="fence-lead"><span lang="ru">Автономная компания не&nbsp;зависит от&nbsp;внешних поставщиков ИИ&nbsp;и&nbsp;облаков: модель, данные, агенты и&nbsp;журнал работают на&nbsp;собственном сервере. Связь с&nbsp;внешним миром нужна только для&nbsp;заявок, заказов и&nbsp;накладных&nbsp;— без&nbsp;неё работа продолжается.</span><span lang="en">An autonomous company does not depend on outside AI providers or clouds: the model, the data, the agents and the log run on its own server. The outside world is needed only for bids, orders and waybills — without it, work goes&nbsp;on.</span></p>
+  </div>
+  <div class="rig" data-cable="in">
+    <div class="rig-fence">
+      <p class="rig-cap"><span lang="ru">Контур предприятия</span><span lang="en">Company perimeter</span></p>
+      <div class="rack" role="img" aria-label="Сервер с восемью картами RTX PRO 6000D. Внутри контура работают модель, ИИ-агенты, CRM, CAD, финансы и журнал действий." data-label-ru="Сервер с восемью картами RTX PRO 6000D. Внутри контура работают модель, ИИ-агенты, CRM, CAD, финансы и журнал действий." data-label-en="A server with eight RTX PRO 6000D cards. Inside the perimeter run the model, AI agents, CRM, CAD, finance and the action log.">
+        <div class="rack-lcd">
+          <span class="lcd-dot" aria-hidden="true"></span>
+          <span class="lcd-model">DeepSeek-V4.1-Flash</span>
+          <span class="lcd-state"><span class="c-in"><span lang="ru">работает · сеть подключена</span><span lang="en">running ·&nbsp;online</span></span><span class="c-out"><span lang="ru">работает · без&nbsp;сети</span><span lang="en">running · offline</span> <b class="lcd-clock">00:00:00</b></span></span>
+        </div>
+        <div class="bays">
+          <div class="bay"><span class="leds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bay-name">RTX PRO 6000D</span></div>
+          <div class="bay"><span class="leds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bay-name">RTX PRO 6000D</span></div>
+          <div class="bay"><span class="leds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bay-name">RTX PRO 6000D</span></div>
+          <div class="bay"><span class="leds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bay-name">RTX PRO 6000D</span></div>
+          <div class="bay"><span class="leds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bay-name">RTX PRO 6000D</span></div>
+          <div class="bay"><span class="leds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bay-name">RTX PRO 6000D</span></div>
+          <div class="bay"><span class="leds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bay-name">RTX PRO 6000D</span></div>
+          <div class="bay"><span class="leds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bay-name">RTX PRO 6000D</span></div>
+        </div>
+        <ul class="inside">
+          <li><span lang="ru"><span class="nw">ИИ-агенты</span></span><span lang="en">AI&nbsp;agents</span></li>
+          <li>CRM</li>
+          <li>CAD</li>
+          <li><span lang="ru">Финансы</span><span lang="en">Finance</span></li>
+          <li><span lang="ru">Журнал действий</span><span lang="en">Action&nbsp;log</span></li>
+        </ul>
+        <span class="port" aria-hidden="true"><span class="port-led"></span></span>
+      </div>
+    </div>
+    <div class="wire" aria-hidden="true"><span class="wire-line"><span class="wire-plug"></span><span class="wire-dot"></span><span class="wire-dot"></span><span class="wire-dot"></span></span></div>
+    <div class="outside">
+      <p class="rig-cap"><span lang="ru">За&nbsp;контуром</span><span lang="en">Outside the perimeter</span></p>
+      <ul>
+        <li><i class="dot" aria-hidden="true"></i><span><span lang="ru">Тендерные площадки</span><span lang="en">Tender platforms</span></span><em><span class="c-in"><span lang="ru">на&nbsp;связи</span><span lang="en">online</span></span><span class="c-out"><span lang="ru">в&nbsp;очереди</span><span lang="en">queued</span></span></em></li>
+        <li><i class="dot" aria-hidden="true"></i><span><span lang="ru">Поставщики</span><span lang="en">Suppliers</span></span><em><span class="c-in"><span lang="ru">на&nbsp;связи</span><span lang="en">online</span></span><span class="c-out"><span lang="ru">в&nbsp;очереди</span><span lang="en">queued</span></span></em></li>
+        <li><i class="dot" aria-hidden="true"></i><span><span lang="ru">Перевозчики</span><span lang="en">Carriers</span></span><em><span class="c-in"><span lang="ru">на&nbsp;связи</span><span lang="en">online</span></span><span class="c-out"><span lang="ru">в&nbsp;очереди</span><span lang="en">queued</span></span></em></li>
+        <li><i class="dot" aria-hidden="true"></i><span><span lang="ru">Банк</span><span lang="en">Bank</span></span><em><span class="c-in"><span lang="ru">на&nbsp;связи</span><span lang="en">online</span></span><span class="c-out"><span lang="ru">в&nbsp;очереди</span><span lang="en">queued</span></span></em></li>
+      </ul>
+    </div>
+  </div>
+  <div class="rig-controls">
+    <button class="cable" type="button" aria-pressed="false">
+      <span class="plug" aria-hidden="true"></span>
+      <span class="cable-label"><span class="c-in"><span lang="ru">Отключить внешнюю&nbsp;сеть</span><span lang="en">Disconnect external network</span></span><span class="c-out"><span lang="ru">Подключить внешнюю&nbsp;сеть</span><span lang="en">Reconnect external network</span></span></span>
+    </button>
+    <p class="cable-state" aria-live="polite">
+      <span class="c-in"><span lang="ru">Сеть подключена. Наружу уходят только заявки, заказы и&nbsp;накладные&nbsp;— документы, которые отправляют в&nbsp;любом случае.</span><span lang="en">Network connected. Only bids, purchase orders and waybills leave the perimeter — documents that go out anyway.</span></span>
+      <span class="c-out"><span lang="ru">Сеть отключена. Модель, агенты, CAD и&nbsp;журнал продолжают работу. Исходящие документы ждут в&nbsp;очереди.</span><span lang="en">Network disconnected. The model, agents, CAD and log keep working. Outgoing documents wait in the&nbsp;queue.</span></span>
+    </p>
+  </div>
+
+  <div class="plate" aria-labelledby="plate-title">
+    <h3 id="plate-title" class="plate-title"><span lang="ru">Оборудование</span><span lang="en">Hardware</span></h3>
+    <dl class="plate-rows">
+      <div><dt><span lang="ru">Сервер</span><span lang="en">Server</span></dt><dd><b>8&nbsp;×&nbsp;NVIDIA RTX PRO&nbsp;6000D</b><span lang="ru">по&nbsp;84&nbsp;ГБ видеопамяти; собственный, внутри контура</span><span lang="en">84&nbsp;GB of GPU memory each; our own, inside the perimeter</span></dd></div>
+      <div><dt><span lang="ru">Модель</span><span lang="en">Model</span></dt><dd><b>DeepSeek-V4.1-Flash</b><span lang="ru">открытые веса; 552&nbsp;млрд параметров, 16&nbsp;млрд активных на&nbsp;токен; эксперты в&nbsp;формате&nbsp;FP4</span><span lang="en">open weights; 552B parameters, 16B active per token; experts in&nbsp;FP4</span></dd></div>
+      <div><dt><span lang="ru">Контекст</span><span lang="en">Context</span></dt><dd><b><span lang="ru">до&nbsp;1&nbsp;млн токенов на&nbsp;сессию</span><span lang="en">up to 1M tokens per session</span></b><span lang="ru">890&nbsp;байт видеопамяти на&nbsp;токен: 1&nbsp;млн токенов занимает меньше 1&nbsp;ГБ</span><span lang="en">890&nbsp;bytes of GPU memory per token: 1M tokens take under 1&nbsp;GB</span></dd></div>
+      <div><dt><span lang="ru">Скорость</span><span lang="en">Speed</span></dt><dd><b><span lang="ru">230&nbsp;токенов/с&nbsp;на&nbsp;поток</span><span lang="en">230&nbsp;tokens/s per&nbsp;stream</span></b><span lang="ru">модель читает около 14&nbsp;тыс. токенов/с&nbsp;— документ в&nbsp;128&nbsp;тыс. токенов за&nbsp;9&nbsp;с</span><span lang="en">the model reads ~14k tokens/s — a 128k-token document in 9&nbsp;s</span></dd></div>
+      <div class="calc-row"><dt><span lang="ru">Сессии</span><span lang="en">Sessions</span></dt><dd class="calc" data-calc>
+        <b><span class="calc-n"><span lang="ru">≈&nbsp;900</span><span lang="en">≈&nbsp;900</span></span> <span lang="ru">сессий одновременно</span><span lang="en">sessions at&nbsp;once</span></b>
+        <span class="seg" role="radiogroup" aria-label="Контекст одной сессии" data-label-ru="Контекст одной сессии" data-label-en="Context per session"><button type="button" role="radio" aria-checked="false" data-n-ru="≈ 3 700" data-n-en="≈ 3,700"><span lang="ru">32&nbsp;тыс.</span><span lang="en">32K</span></button><button type="button" role="radio" aria-checked="true" data-n-ru="≈ 900" data-n-en="≈ 900"><span lang="ru">128&nbsp;тыс.</span><span lang="en">128K</span></button><button type="button" role="radio" aria-checked="false" data-n-ru="≈ 110" data-n-en="≈ 110"><span lang="ru">1&nbsp;млн</span><span lang="en">1M</span></button></span>
+        <span lang="ru">теоретический предел по&nbsp;памяти при&nbsp;выбранном контексте одной сессии. Расчёт: 8&nbsp;×&nbsp;84&nbsp;ГБ видеопамяти, из&nbsp;них ≈&nbsp;490&nbsp;ГБ занимают веса модели; 890&nbsp;байт на&nbsp;токен контекста.</span><span lang="en">theoretical memory limit at the selected context per session. Basis: 8&nbsp;×&nbsp;84&nbsp;GB of GPU memory, of which ≈&nbsp;490&nbsp;GB hold the model weights; 890&nbsp;bytes per token of context.</span>
+      </dd></div>
+    </dl>
+    <p class="plate-src">
+      <span lang="ru">Характеристики модели&nbsp;— по&nbsp;публикации DeepSeek (<a href="https://arxiv.org/abs/2609.19969" rel="noopener">arXiv 2609.19969</a>). Скорость потока указана с&nbsp;запасом относительно <a href="https://github.com/commdata2338/deepseek-v4.1-flash-1017-4x-rtx-pro-6000-benchmark" rel="noopener">независимого&nbsp;замера</a> на&nbsp;4&nbsp;картах RTX PRO 6000&nbsp;Max-Q (250&nbsp;Вт), октябрь 2026&nbsp;г. Собственные замеры на&nbsp;8&nbsp;×&nbsp;6000D опубликуем&nbsp;здесь.</span>
+      <span lang="en">Model specifications from DeepSeek’s paper (<a href="https://arxiv.org/abs/2609.19969" rel="noopener">arXiv 2609.19969</a>). Per-stream speed is stated with a margin below an <a href="https://github.com/commdata2338/deepseek-v4.1-flash-1017-4x-rtx-pro-6000-benchmark" rel="noopener">independent benchmark</a> on 4&nbsp;×&nbsp;RTX PRO 6000&nbsp;Max-Q (250&nbsp;W), October 2026. We will publish our own 8&nbsp;×&nbsp;6000D measurements&nbsp;here.</span>
+    </p>
+  </div>
+
+  <ul class="fence-proof">
+    <li>
+      <h3><span lang="ru">Права сотрудника</span><span lang="en">Employee authority</span></h3>
+      <p><span lang="ru">Агент действует от&nbsp;имени конкретного сотрудника и&nbsp;только в&nbsp;пределах его&nbsp;полномочий.</span><span lang="en">The agent acts for a named employee and only within that employee’s authority.</span></p>
+    </li>
+    <li>
+      <h3><span lang="ru">Журнал действий</span><span lang="en">Action&nbsp;log</span></h3>
+      <p><span lang="ru">Каждое действие агента записано: время, сотрудник, основание.</span><span lang="en">Every agent action is recorded: time, employee, grounds.</span></p>
+    </li>
+    <li>
+      <h3><span lang="ru">Открытые&nbsp;веса</span><span lang="en">Open weights</span></h3>
+      <p><span lang="ru">Веса хранятся на&nbsp;наших дисках. Модель нельзя отключить или&nbsp;подменить извне, а&nbsp;запросы к&nbsp;ней не&nbsp;покидают контур.</span><span lang="en">The weights sit on our own disks. No one outside can switch the model off or swap it, and requests to it never leave the perimeter.</span></p>
+    </li>
+  </ul>
+</section>
+
+<!-- OUTLOOK -->
+<section class="dream" id="dream" aria-labelledby="dream-title">
+  <h2 id="dream-title" class="dream-big"><span lang="ru">Завод, который строит заводы.</span><span lang="en">A factory that builds factories.</span></h2>
+  <p class="dream-lead"><span lang="ru">Опишите изделие. Автономное производство спроектирует его, изготовит и, если потребуется, введёт в&nbsp;строй следующий&nbsp;цех.</span><span lang="en">Describe a product. An autonomous plant will design it, make it and, if needed, commission the next&nbsp;shop.</span></p>
+  <ol class="path">
+    <li class="is-now"><span class="when"><span lang="ru">Сегодня</span><span lang="en">Today</span></span><p><span lang="ru">Агент Платина ежедневно работает в&nbsp;нашей&nbsp;CRM.</span><span lang="en">The Platina agent works daily in our&nbsp;CRM.</span></p></li>
+    <li><span class="when"><span lang="ru">Автономная&nbsp;ячейка</span><span lang="en">Autonomous&nbsp;cell</span></span><p><span lang="ru">Станок отрабатывает ночную смену без&nbsp;персонала.</span><span lang="en">A machine tool works the night shift unattended.</span></p></li>
+    <li><span class="when"><span lang="ru">Тёмный&nbsp;цех</span><span lang="en">Dark factory</span></span><p><span lang="ru">Свет включают только для&nbsp;посетителей.</span><span lang="en">The lights go on only for visitors.</span></p></li>
+    <li><span class="when"><span lang="ru">Упреждающие поставки</span><span lang="en">Predictive&nbsp;supply</span></span><p><span lang="ru">Новая деталь отгружается раньше, чем старая выйдет из&nbsp;строя.</span><span lang="en">A new part ships before the old one&nbsp;fails.</span></p></li>
+    <li><span class="when"><span lang="ru">Безлюдное производство</span><span lang="en">Unmanned production</span></span><p><span lang="ru">Мы не&nbsp;заменяем людей. Мы строим цеха там, где людей&nbsp;нет.</span><span lang="en">We do not replace people. We build shops where there are&nbsp;none.</span></p></li>
+    <li><span class="when"><span lang="ru">Самовоспроизводство</span><span lang="en">Self-replication</span></span><p><span lang="ru">Автономные цеха заказывают и&nbsp;вводят в&nbsp;строй следующие.</span><span lang="en">Autonomous shops order and commission the next&nbsp;ones.</span></p></li>
+    <li class="is-moon"><span class="moon-host" aria-hidden="true"></span><span class="when"><span lang="ru">Луна</span><span lang="en">The&nbsp;Moon</span></span><p><span lang="ru">Автономное производство за&nbsp;пределами&nbsp;Земли.</span><span lang="en">Autonomous production beyond&nbsp;Earth.</span></p></li>
+  </ol>
+</section>
+
+<!-- AUDIT -->
+<section class="contact" id="contact" aria-labelledby="contact-title">
+  <div class="contact-main">
+    <h2 id="contact-title" class="display-2"><span lang="ru">Начнём с&nbsp;аудита. Покажем, где ещё нужен человек.</span><span lang="en">Start with an audit. We’ll show where a person is still needed.</span></h2>
+    <p class="contact-sub"><span lang="ru">Разберём один производственный процесс и&nbsp;определим, какие операции агенты выполнят автономно, а&nbsp;какие решения останутся за&nbsp;инженером.</span><span lang="en">We take one production process apart and identify which operations agents can run autonomously and which decisions stay with an engineer.</span></p>
+    <p class="contact-ind"><span lang="ru">Точное машиностроение, химическая, пищевая и&nbsp;лёгкая промышленность&nbsp;— любое сложное производство.</span><span lang="en">Precision engineering, chemicals, food, apparel — any complex production.</span></p>
+    <a class="btn-red" href="audit/"><span lang="ru">Как&nbsp;проходит&nbsp;аудит</span><span lang="en">How the audit&nbsp;works</span></a>
+  </div>
+  <div class="contact-join">
+    <h3><span lang="ru">Инженерам</span><span lang="en">For engineers</span></h3>
+    <p><span lang="ru">Мы набираем людей и&nbsp;учим их&nbsp;работать с&nbsp;агентами.</span><span lang="en">We hire people and teach them to work with agents.</span></p>
+    <a class="link" href="people/"><span lang="ru">Чем мы&nbsp;живём</span><span lang="en">What we stand&nbsp;for</span></a>
+  </div>
+  <address class="contact-lines">
+    <a href="mailto:info@platinum-perm.ru">info@platinum-perm.ru</a>
+    <a href="tel:+73422062260">+7&nbsp;(342)&nbsp;206-22-60</a>
+    <span lang="ru">Пермь, ул. Дзержинского,&nbsp;12А</span><span lang="en">12A Dzerzhinskogo St,&nbsp;Perm</span>
+  </address>
+</section>
+</main>
+
+<footer class="foot">
+  <span lang="ru">ООО «ПЛАТИНУМ-Сервис» · с&nbsp;2016&nbsp;года</span><span lang="en">PLATINUM-Service LLC · since&nbsp;2016</span>
+  <span lang="ru">Сайт не&nbsp;загружает ресурсы со&nbsp;сторонних серверов.</span><span lang="en">This site loads nothing from third-party servers.</span>
+</footer>
+<script type="module" src="assets/darkroom.js"></script>
+</body>
+</html>

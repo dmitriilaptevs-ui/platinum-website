@@ -1,0 +1,598 @@
+// Platinum — the hall. Vanilla ES modules, three.js vendored locally. No network calls.
+// Rendering budget: no post-processing, native MSAA, a pixel budget instead of a fixed ratio,
+// a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
+// computes every light pool in one shader, instanced beams, sprite glows, blob shadows.
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js';
+
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const N = 10;
+const HUMAN = 6;                       // index of station 07, the one human decision
+const hero = $('#hero');
+const pipeline = $('#pipeline');
+const track = $('.pipe-track');
+const stationsEl = $$('.st', track);
+const packet = $('.pipe-packet');
+const outro = $('.pipe-outro');
+const head = $('.pipe-head');
+const viewport = $('.pipe-viewport');
+const canvas = $('.room');
+const fallback = $('.room-fallback');
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+/* ───────── page geometry, cached: the loop reads scrollY only ───────── */
+let G = { heroTop: 0, heroH: 1, pipeTop: 0, pipeH: 1, vh: 1, cardW: 300 };
+function measure() {
+  const y = scrollY, hr = hero.getBoundingClientRect(), pr = pipeline.getBoundingClientRect();
+  G = { heroTop: hr.top + y, heroH: Math.max(1, hr.height), pipeTop: pr.top + y, pipeH: pr.height, vh: innerHeight, cardW: stationsEl[0].getBoundingClientRect().width };
+  dirty = true;
+}
+
+/* ───────── the light model: a pure function of scroll ─────────
+   Every station is lit when you arrive and goes dark while you watch it:
+   agents and robots took that job. At the end only the red light is left. */
+const M = { enter: 0, p: 0, u: 0, pools: new Float32Array(N), L: 1, i: 0, move: 0, s: 0, outro: 0, gone: false };
+function model() {
+  const y = scrollY;
+  M.enter = clamp((y - G.heroTop) / G.heroH);
+  M.p = clamp((y - G.pipeTop) / Math.max(1, G.pipeH - G.vh));
+  M.u = M.p * (N + 1);
+  let sum = 0;
+  for (let i = 0; i < N; i++) { M.pools[i] = 1 - smoothstep(i + 0.15, i + 1.05, M.u); sum += M.pools[i]; }
+  M.L = (1 - 0.1 * M.enter) * sum / N;
+  M.i = Math.min(N - 1, Math.floor(M.u));
+  M.move = M.u >= N ? 1 : smoothstep(0.62, 1, M.u - M.i);
+  M.s = Math.min(N - 1, M.i + (M.i < N - 1 ? M.move : 0));
+  M.outro = smoothstep(N - 0.3, N + 0.25, M.u);
+  M.gone = y > G.pipeTop + G.pipeH;
+  return M;
+}
+
+/* eased light state: wheel steps and jumps never pop */
+const S = { L: 1, pools: new Float32Array(N).fill(1), human: 0, init: false };
+
+/* the awakening: the page opens in the dark; once the hall is ready its lamps flicker on, near to far,
+   then daylight fills it and the camera settles. E is what the eye gets: eased scroll light × the awakening. */
+const W = { at: 0, amb: 0, lamp: new Float32Array(N), done: false };
+const E = { L: 0, pools: new Float32Array(N) };
+const flicker = x => x <= 0 ? 0 : x >= 0.42 ? 1 : x < 0.05 ? 1 : x < 0.12 ? 0.06 : x < 0.16 ? 0.85 : x < 0.25 ? 0.12 : x < 0.3 ? 1 : 0.62 + 0.38 * (x - 0.3) / 0.12;
+function wake(now) {
+  if (!W.at) return true;                                   // still dark: waiting for the hall
+  if (W.done) return false;
+  const t = (now - W.at) / 1000;
+  if (reduced || window.__drSnap) {
+    const k = window.__drSnap ? 1 : smoothstep(0, 0.6, t);
+    W.amb = k; W.lamp.fill(k); W.done = k >= 1;
+    return !W.done;
+  }
+  W.amb = smoothstep(0.9, 2.6, t);
+  for (let i = 0; i < N; i++) W.lamp[i] = flicker(t - 0.2 - i * 0.1);
+  W.done = t > 2.7;
+  return !W.done;
+}
+
+/* ───────── film: a vignette, plain alpha (no blend modes) ───────── */
+const film = document.createElement('div');
+film.className = 'film';
+film.setAttribute('aria-hidden', 'true');
+canvas.after(film);
+// (no grain: on HiDPI screens it read as pixelation)
+
+/* ───────── DOM: written only when a value changes ───────── */
+const INK = [12, 14, 16], INK2 = [69, 77, 85], LUMEN = [233, 238, 242], STEEL = [138, 148, 157];
+const mixc = (a, b, k) => a.map((v, j) => Math.round(v + (b[j] - v) * k));
+const D = { s: -1, active: -1, tone: -1, outro: -1, gone: null, theme: -1, film: -1, lit: -1, hero: -1 };
+function applyDom(m) {
+  if (Math.abs(m.s - D.s) > 1e-4 || G.cardW !== D.w) {
+    track.style.transform = `translate3d(${(-m.s * G.cardW).toFixed(1)}px,0,0)`;
+    D.s = m.s; D.w = G.cardW;
+  }
+  const active = Math.round(m.s);
+  if (active !== D.active) {
+    stationsEl.forEach((el, k) => { el.classList.toggle('is-active', k === active); el.classList.toggle('is-past', k < active); });
+    packet.classList.toggle('is-red', stationsEl[active].dataset.status === 'human');
+    D.active = active;
+  }
+  // the page darkens with the hall: a slow fade of the ground under the text, a quick crossover of the text itself
+  const tone = smoothstep(0.74, 0.3, E.L);
+  const k = smoothstep(0.4, 0.6, tone);
+  if (Math.abs(tone - D.tone) > 0.003) {
+    const st = pipeline.style;
+    st.setProperty('--scrim-l', (1 - tone).toFixed(3));
+    st.setProperty('--scrim-d', tone.toFixed(3));
+    const fg = mixc(INK, LUMEN, k), fg2 = mixc(INK2, STEEL, k);
+    st.setProperty('--fg', `rgb(${fg.join(' ')})`);
+    st.setProperty('--fg2', `rgb(${fg2.join(' ')})`);
+    st.setProperty('--line', `rgb(${fg.join(' ')} / ${(0.2 - 0.06 * k).toFixed(3)})`);
+    pipeline.classList.toggle('is-dark', k > 0.5);
+    D.tone = tone;
+  }
+  setHeaderTone(m.gone ? 1 : k);
+  setMeter(m.gone ? 0 : E.L);
+  const heroK = 1 - smoothstep(0.46, 0.56, E.L);            // white to ink as the hall lights up: a quick crossover, never grey on grey
+  if (Math.abs(heroK - D.hero) > 0.003) { hero.style.setProperty('--hero-k', heroK.toFixed(3)); D.hero = heroK; }
+  if (Math.abs(tone - D.theme) > 0.04) {
+    const c = mixc([242, 243, 244], [0, 0, 0], tone);
+    themeMeta.content = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+    D.theme = tone;
+  }
+  const fv = tone * 0.55 + S.human * 0.45;
+  if (Math.abs(fv - D.film) > 0.004) {
+    film.style.setProperty('--vig', Math.min(1, fv).toFixed(3));
+    D.film = fv;
+  }
+  if (Math.abs(m.outro - D.outro) > 0.002) {
+    outro.style.opacity = m.outro.toFixed(3);
+    head.style.opacity = viewport.style.opacity = (1 - m.outro).toFixed(3);
+    D.outro = m.outro;
+  }
+  if (m.gone !== D.gone) {
+    canvas.classList.toggle('is-gone', m.gone);
+    fallback.classList.toggle('is-gone', m.gone);
+    film.classList.toggle('is-gone', m.gone);
+    D.gone = m.gone;
+  }
+  if (no3d && Math.abs(E.L - D.lit) > 0.003) { fallback.style.setProperty('--lit', E.L.toFixed(3)); D.lit = E.L; }
+}
+
+/* ───────── the cable: pull it, the inside keeps thinking ───────── */
+const rig = $('.rig'), rigCtl = $('.rig-controls');
+if (rig && rigCtl) {
+  const btn = $('.cable', rigCtl), clock = $('.lcd-clock', rig);
+  let cutAt = 0, timer = 0;
+  const tick = () => {
+    const sec = Math.floor((Date.now() - cutAt) / 1000);
+    clock.textContent = [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map(n => String(n).padStart(2, '0')).join(':');
+  };
+  const set = out => {
+    rig.dataset.cable = rigCtl.dataset.cable = out ? 'out' : 'in';
+    btn.setAttribute('aria-pressed', String(out));
+    clearInterval(timer);
+    if (out) { cutAt = Date.now(); tick(); timer = setInterval(tick, 1000); }
+  };
+  rigCtl.dataset.cable = 'in';
+  btn.addEventListener('click', () => set(rig.dataset.cable !== 'out'));
+  $('.wire', rig).addEventListener('click', () => set(rig.dataset.cable !== 'out'));
+}
+
+/* ───────── one loop for the page and the hall ───────── */
+let dirty = true, lastY = -1, no3d = false, hall = null, last = performance.now();
+addEventListener('resize', () => { measure(); hall?.resize(); }, { passive: true });
+document.fonts?.ready?.then(measure);
+new ResizeObserver(() => measure()).observe(document.body);
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dtMs = now - last; last = now;
+  const dt = Math.min(0.05, Math.max(0, dtMs / 1000)) || 0;
+  if (scrollY !== lastY) { lastY = scrollY; dirty = true; }
+  const m = model();
+  const snap = !S.init || reduced || window.__drSnap;
+  const k = snap ? 1 : 1 - Math.exp(-dt * 4);
+  S.init = true;
+  let moving = Math.abs(m.L - S.L) > 1e-4;
+  S.L += (m.L - S.L) * k;
+  for (let j = 0; j < N; j++) S.pools[j] += (m.pools[j] - S.pools[j]) * k;
+  const human = 1 - smoothstep(0.35, 1.25, Math.abs(m.s - HUMAN));
+  S.human += (human - S.human) * k;
+  const waking = wake(now);
+  E.L = S.L * W.amb;
+  for (let j = 0; j < N; j++) E.pools[j] = S.pools[j] * W.lamp[j];
+  if (dirty || moving || waking) applyDom(m);
+  if (hall && !m.gone && !document.hidden) {
+    if (!reduced || dirty || moving || waking || hall.pending()) hall.render(dt, dtMs, m);
+  }
+  dirty = false;
+}
+measure();
+requestAnimationFrame(loop);
+
+/* ───────── WebGL hall ───────── */
+async function boot() {
+  let THREE, RoomEnvironment, RoundedBox, createKit, figures = null, stands = null, agents = null;
+  try {
+    // all at once: the hall wakes sooner. figures and stands are optional, the kit falls back to plain shapes
+    let env, rb, act;
+    [THREE, env, rb, act, figures, stands, agents] = await Promise.all([
+      import('three'),
+      import('./vendor/jsm/environments/RoomEnvironment.js'),
+      import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
+      import('./actors.js'),
+      import('./figures.js').catch(() => null),
+      import('./stands.js').catch(() => null),
+      import('./agents.js').catch(() => null),
+    ]);
+    ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
+  } catch (err) { console.warn('three.js failed to load', err); return fail(); }
+
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: false, powerPreference: 'high-performance' });
+  } catch (err) { return fail(); }
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.info.autoReset = false;
+  renderer.localClippingEnabled = true;
+
+  const mobile = matchMedia('(max-width: 640px)').matches;
+  let mobileCam = innerWidth / innerHeight < 0.8;
+
+  /* resolution: a pixel budget, not a fixed ratio (a 4K panel at DPR 2 is 8 MP; integrated GPUs want about 3) */
+  const TIERS = mobile ? [2.4e6, 1.7e6, 1.2e6] : [5.2e6, 3.6e6, 2.6e6];
+  // the tier lasts one visit: a slow moment must not leave every later visit soft. Tiers stored by older builds are dropped
+  const ses = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* fine */ } } };
+  try { localStorage.removeItem('dr-tier'); } catch { /* fine */ }
+  let tier = clamp(parseInt(ses.get('dr-q') || '0', 10) || 0, 0, TIERS.length - 1);
+  const pickDpr = () => {
+    const want = Math.min(devicePixelRatio || 1, 2);
+    const floor = want >= 1.5 ? 1.5 : Math.min(1, want);   // a HiDPI screen never drops below 1.5×: past that, soft turns into pixelated
+    return Math.max(floor, Math.min(want, Math.sqrt(TIERS[tier] / (innerWidth * innerHeight))));
+  };
+  let dpr = pickDpr();
+
+  const scene = new THREE.Scene();
+  const BLACK = new THREE.Color(0x000000), PAPER = new THREE.Color(0xf2f3f4);
+  scene.background = PAPER.clone();
+  scene.fog = new THREE.FogExp2(0xf2f3f4, 0.012);
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 160);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  pmrem.dispose();
+
+  /* the hall: ten stations on a serpentine line into the dark */
+  const GAP = 6.0;
+  const line = [];
+  for (let i = 0; i < N; i++) line.push(new THREE.Vector3(Math.sin(i * 0.95) * 3.4 + 1.2, 0, -i * GAP));
+  const curve = new THREE.CatmullRomCurve3(
+    [new THREE.Vector3(line[0].x - 3, 0, 4), ...line, new THREE.Vector3(line[N - 1].x + 2, 0, -N * GAP - 6)], false, 'centripetal');
+  const side = i => (i % 2 ? -1 : 1);
+  const CAM = { desk: [6.1, 3.3, 7.5], mob: [4.9, 4.6, 10.2] };
+
+  /* the floor is unlit: one shader draws its colour, every station's pool, the torch and the red pool */
+  const FLOOR_D = new THREE.Color(0x0b0c0e), FLOOR_L = new THREE.Color(0xb4babf);
+  const fu = {
+    uBase: { value: FLOOR_L.clone() },
+    uPools: { value: Array.from({ length: N }, () => new THREE.Vector4(0, 0, 3, 0)) },
+    uPoolCol: { value: new THREE.Color(1.0, 0.9, 0.74) },
+    uKey: { value: new THREE.Vector4(0, 0, 3, 0) },
+    uKeyCol: { value: new THREE.Color(1.0, 0.88, 0.7) },
+    uRed: { value: new THREE.Vector4(0, 0, 2.1, 0) },
+    uFogColor: { value: new THREE.Color() },
+    uFogDensity: { value: 0.012 },
+  };
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.ShaderMaterial({
+    uniforms: fu,
+    vertexShader: /* glsl */`
+      varying vec3 vW; varying float vD;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uBase; uniform vec4 uPools[${N}]; uniform vec3 uPoolCol;
+      uniform vec4 uKey; uniform vec3 uKeyCol; uniform vec4 uRed;
+      uniform vec3 uFogColor; uniform float uFogDensity;
+      varying vec3 vW; varying float vD;
+      void main() {
+        vec3 c = uBase;
+        for (int i = 0; i < ${N}; i++) {
+          vec4 p = uPools[i];
+          if (p.w < 0.002) continue;
+          float d = length(vW.xz - p.xy) / p.z;                       // 0 centre … 1 rim of the top light
+          float pool = smoothstep(1.0, 0.9, d) * (0.6 + 0.4 * (1.0 - d * d));
+          float spill = exp(-d * d * 1.6) * 0.16;
+          c += uPoolCol * p.w * (pool + spill);
+        }
+        float dk = length(vW.xz - uKey.xy) / uKey.z;
+        c += uKeyCol * uKey.w * (smoothstep(1.0, 0.72, dk) * 0.75 + exp(-dk * dk * 2.0) * 0.25);
+        float dr = length(vW.xz - uRed.xy) / uRed.z;
+        c += vec3(0.75, 0.05, 0.08) * uRed.w * (smoothstep(1.0, 0.86, dr) * 0.5 + exp(-dr * dr * 3.0) * 0.5);
+        c = mix(c, uFogColor, clamp(1.0 - exp(-uFogDensity * uFogDensity * vD * vD), 0.0, 1.0));
+        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+        gl_FragColor = vec4(max(c, 0.0), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  floor.rotation.x = -Math.PI / 2; floor.position.z = -26;
+  scene.add(floor);
+
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 400, 0.012, 6, false), new THREE.MeshBasicMaterial({ color: 0x9aa3ab, fog: true }));
+  tube.position.y = 0.02;
+  scene.add(tube);
+
+  const kit = createKit(THREE, { mobile, RoundedBox, figures, stands, agents });
+
+  const st = [];
+  for (let i = 0; i < N; i++) {
+    const s = side(i);
+    const g = new THREE.Group();
+    g.position.set(line[i].x + s * 2.2, 0, line[i].z);
+    g.rotation.y = Math.atan2(-s * CAM.desk[0], CAM.desk[2]);
+    scene.add(g);
+    st.push({ g, update: kit.build(i, g), s });
+  }
+
+  /* one ring of light over each station and its beam: instanced, so ten lamps cost two draws */
+  const lamps = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.011, 6, 96), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }), N);
+  const BEAM_W = 2.5, BEAM_H = 4.6;
+  const beamGeo = new THREE.PlaneGeometry(BEAM_W, BEAM_H); beamGeo.translate(0, -BEAM_H / 2, 0);
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: { uFogDensity: { value: 0.012 } },
+    vertexShader: /* glsl */`
+      varying vec2 vUv; varying vec3 vCol; varying float vD;
+      void main() {
+        vec3 top = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec3 toCam = cameraPosition - top; toCam.y = 0.0;
+        vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam) + vec3(1e-4, 0.0, 0.0));
+        float down = -position.y / ${BEAM_H.toFixed(2)};           // 0 at the lamp … 1 at the floor
+        vec3 w = top + right * position.x * mix(0.28, 1.0, down) + vec3(0.0, position.y, 0.0);
+        vec4 mv = viewMatrix * vec4(w, 1.0);
+        vD = -mv.z; vUv = uv;
+        #ifdef USE_INSTANCING_COLOR
+          vCol = instanceColor;
+        #else
+          vCol = vec3(1.0);
+        #endif
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uFogDensity;
+      varying vec2 vUv; varying vec3 vCol; varying float vD;
+      void main() {
+        float x = abs(vUv.x * 2.0 - 1.0);
+        float edge = pow(1.0 - x * x, 2.2);
+        float y = vUv.y;                                            // 1 at the lamp … 0 at the floor
+        float a = edge * (0.16 + 0.84 * y * y) * smoothstep(0.0, 0.14, y);
+        gl_FragColor = vec4(vCol * a * exp(-uFogDensity * uFogDensity * vD * vD), 1.0);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const beams = new THREE.InstancedMesh(beamGeo, beamMat, N);
+  {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), one = new THREE.Vector3(1, 1, 1);
+    st.forEach((o, i) => {
+      const p = o.g.position;
+      lamps.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, 4.7, p.z), q, one));
+      beams.setMatrixAt(i, m4.makeTranslation(p.x, 4.68, p.z));
+      lamps.setColorAt(i, new THREE.Color(1, 1, 1));
+      beams.setColorAt(i, new THREE.Color(0, 0, 0));
+    });
+  }
+  beams.frustumCulled = false;
+  scene.add(lamps, beams);
+
+  /* agents' packets travelling the order line; red while they pass the human */
+  const P = mobile ? 20 : 34;
+  const packetGeo = new THREE.SphereGeometry(0.03, 8, 6); packetGeo.scale(1, 1, 3.2);
+  const packets = new THREE.InstancedMesh(packetGeo, new THREE.MeshBasicMaterial({ fog: true }), P);
+  const pOff = Array.from({ length: P }, (_, k) => k / P + Math.random() * 0.006);
+  const pColW = new THREE.Color(0xf4f7fa), pColR = new THREE.Color(0xff2a40);
+  for (let k = 0; k < P; k++) packets.setColorAt(k, pColW);
+  scene.add(packets);
+  const tGate = 7 / (N + 1);
+  const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), tmpP = new THREE.Vector3(), tmpT = new THREE.Vector3(), zAxis = new THREE.Vector3(0, 0, 1);
+
+  /* lights: constant for the page's lifetime, so no material ever recompiles */
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8e969e, 0.6);
+  const dir = new THREE.DirectionalLight(0xffffff, 2.4);         // the sun in the light, a cold back rim in the dark
+  const key = new THREE.PointLight(0xffe2b8, 0, 11, 1.4);        // the top light: glides with your attention
+  scene.add(hemi, dir, dir.target, key);
+  const SUN = new THREE.Vector3(-9, 16, 11).normalize(), RIM = new THREE.Vector3(6, 7, -14).normalize();
+  const WHITE = new THREE.Color(0xffffff), COLD = new THREE.Color(0xdfe6ee), WARM_K = new THREE.Color(0xffe2b8), RED_K = new THREE.Color(0xff3045);
+  const BEAM_C = new THREE.Color(1.0, 0.88, 0.7);
+  const dirV = new THREE.Vector3(), focusP = new THREE.Vector3(), tmpC = new THREE.Color();
+
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    dpr = pickDpr();
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    mobileCam = w / h < 0.8;
+    camera.fov = mobileCam ? 56 : 32;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+
+  /* camera poses */
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const POSE = { heroM: [V(-1.2, 8.5, 13.5), V(2.6, 0.4, -12)], heroD: [V(-2, 4.6, 9.5), V(0.5, 1, -7)], outM: [V(-4, 21, 16), V(3, 0, -30)], outD: [V(-13, 17, 13), V(2.5, 0, -27)] };
+  const stPose = [];
+  const buildPoses = () => {
+    stPose.length = 0;
+    for (let k = 0; k < N; k++) {
+      const o = mobileCam ? CAM.mob : CAM.desk, Sx = st[k].g.position, s = st[k].s;
+      const far = mobileCam && k === N - 1 ? 1.45 : 1;          // the shipping bay is wide: on phones step back so the whole truck fits
+      stPose.push([V(Sx.x - s * o[0] * far, o[1] * far, Sx.z + o[2] * far), V(Sx.x, mobileCam ? 0.35 : 0.55, Sx.z)]);
+    }
+  };
+  buildPoses();
+  const tp = new THREE.Vector3(), tl = new THREE.Vector3();
+  function cameraTarget(m) {
+    const hero = mobileCam ? POSE.heroM : POSE.heroD, outp = mobileCam ? POSE.outM : POSE.outD;
+    if (m.p <= 0) {
+      const k = smoothstep(0, 1, m.enter); tp.copy(hero[0]).lerp(stPose[0][0], k); tl.copy(hero[1]).lerp(stPose[0][1], k);
+      const w = (1 - W.amb) * (1 - k);                       // while the hall wakes, the camera stands further back and settles in
+      tp.x -= 0.6 * w; tp.y += 1.1 * w; tp.z += 2.6 * w;
+      return;
+    }
+    if (m.u >= N) { tp.copy(outp[0]); tl.copy(outp[1]); return; }
+    const a = stPose[m.i], b = m.i < N - 1 ? stPose[m.i + 1] : outp;
+    tp.copy(a[0]).lerp(b[0], m.move); tl.copy(a[1]).lerp(b[1], m.move);
+  }
+
+  /* pointer → torch target (only matters once everything is dark) */
+  const ndc = new THREE.Vector2(0.2, -0.2), ndcT = ndc.clone();
+  let lastPointer = -1e9;
+  const ray = new THREE.Raycaster();
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hit = new THREE.Vector3(0, 0, -20);
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    ndcT.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    lastPointer = performance.now();
+  }, { passive: true });
+
+  /* compile every program once, with everything visible, before the first frame */
+  try {
+    if (renderer.compileAsync && renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera);
+    else renderer.compile(scene, camera);
+  } catch { /* the first frame compiles */ }
+
+  /* quality ladder: median frame interval over 90 frames, after a warm-up; one recovery attempt per tier */
+  const samples = [];
+  let warm = 60, calm = 0;
+  const tried = new Set();
+  function sample(dtMs, m) {
+    if (window.__drNoDegrade) return;
+    if (!W.done || m.outro > 0.02) return;              // the wake-up and the molten section's frames are not the hall's cost
+    if (warm > 0) { warm--; return; }
+    if (dtMs > 100) return;
+    samples.push(dtMs);
+    if (samples.length < 90) return;
+    samples.sort((a, b) => a - b);
+    const med = samples[45];
+    samples.length = 0;
+    let next = tier;
+    if (med > 20.5 && tier < TIERS.length - 1) { next = tier + 1; calm = 0; }
+    else if (med < 17.6 && tier > 0 && !tried.has(tier) && ++calm >= 3) { tried.add(tier); next = tier - 1; calm = 0; }
+    else if (med >= 17.6) calm = 0;
+    if (next !== tier) { tier = next; ses.set('dr-q', String(tier)); resize(); warm = 60; }
+  }
+
+  /* optional HUD: ?perf */
+  let hud = null, hudT = 0;
+  const hudDts = [];
+  if (/[?&]perf\b/.test(location.search)) {
+    hud = document.createElement('div');
+    hud.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:99;font:12px/1.4 ui-monospace,monospace;color:#0f0;background:rgb(0 0 0 / .7);padding:6px 9px;border-radius:6px;pointer-events:none;white-space:pre';
+    document.body.append(hud);
+  }
+
+  let curInit = false, simT = 2.3, rendered = 0;
+  const curPos = new THREE.Vector3(), curLook = new THREE.Vector3();
+  const ctx = { dark: 0, L: 1, focus: 0, human: 0, camera };
+  let pendingFrames = 3;
+
+  hall = {
+    pending() { return pendingFrames > 0; },
+    resize() { resize(); buildPoses(); pendingFrames = 2; },
+    render(dt, dtMs, m) {
+      if (pendingFrames > 0) pendingFrames--;
+      renderer.info.reset();
+      simT += reduced ? 0 : dt;
+      const L = E.L, dark = 1 - L, human = S.human;
+      const overview = (m.p <= 0 && m.enter < 0.5) || m.outro > 0.5;
+
+      /* global light */
+      hemi.intensity = 0.05 + L * 0.42;
+      dir.color.copy(WHITE).lerp(COLD, dark);
+      dir.intensity = L * 1.75 + dark * 0.55;
+      scene.background.copy(BLACK).lerp(PAPER, L);
+      scene.fog.color.copy(scene.background);
+      scene.fog.density = 0.0045 + dark * 0.026;
+      for (const mt of kit.envMats) mt.envMapIntensity = 0.12 + L * 0.5;
+      kit.setGlow(0.22 + 0.78 * dark);
+      kit.mats.blob.opacity = 0.3 * L + 0.06;
+      fu.uBase.value.copy(FLOOR_D).lerp(FLOOR_L, L);
+      fu.uFogColor.value.copy(scene.fog.color);
+      fu.uFogDensity.value = beamMat.uniforms.uFogDensity.value = scene.fog.density;
+
+      /* per station: the pool on the floor, the ring above, the beam between them */
+      ctx.dark = dark; ctx.L = L; ctx.human = human;
+      for (let k = 0; k < N; k++) {
+        const o = st[k], pk = E.pools[k], gp = o.g.position;
+        const att = k === HUMAN ? 1 : 1 - 0.7 * human;          // attention shifts to the human
+        fu.uPools.value[k].set(gp.x, gp.z, 2.9, pk * (0.1 + 0.62 * dark) * att);
+        lamps.setColorAt(k, tmpC.setScalar(0.06 + 0.94 * pk * att));
+        beams.setColorAt(k, tmpC.copy(BEAM_C).multiplyScalar(pk * dark * 0.24 * att * (k === HUMAN ? 0 : 1)));
+        const vis = (overview || Math.abs(k - m.s) < 2.6) && camera.position.distanceTo(gp) > 4.2;
+        o.g.visible = vis;
+        if (vis) { ctx.focus = 1 - smoothstep(0.3, 1.2, Math.abs(m.s - k)); o.update(simT, dt, ctx); }
+      }
+      kit.frame();
+      lamps.instanceColor.needsUpdate = true;
+      beams.instanceColor.needsUpdate = true;
+      const hp = st[HUMAN].g.position;
+      fu.uRed.value.set(hp.x, hp.z, 2.1, (0.15 + 0.85 * human) * (0.35 + 0.65 * dark));
+
+      /* the key light glides on the continuous focus: no reassignment, no pop */
+      const i0 = Math.floor(m.s), i1 = Math.min(N - 1, i0 + 1), f = m.s - i0;
+      focusP.copy(st[i0].g.position).lerp(st[i1].g.position, f);
+      const poolAt = E.pools[i0] + (E.pools[i1] - E.pools[i0]) * f;
+      dirV.copy(SUN).lerp(RIM, dark).normalize().multiplyScalar(24);
+      dir.target.position.copy(focusP); dir.position.copy(focusP).add(dirV);
+      key.position.set(focusP.x, 3.7, focusP.z + 0.7);
+      key.color.copy(WARM_K).lerp(RED_K, human);
+      key.intensity = overview ? 0 : poolAt * (0.35 + 0.65 * dark) * 10 + human * dark * 4;
+
+      /* camera */
+      cameraTarget(m);
+      if (!curInit || reduced || window.__drSnap) { curPos.copy(tp); curLook.copy(tl); curInit = true; }
+      const ck = 1 - Math.exp(-dt * 5);
+      curPos.lerp(tp, ck); curLook.lerp(tl, ck);
+      camera.position.copy(curPos);
+      if (!reduced) camera.position.x += Math.sin(simT * 0.2) * 0.12;
+      camera.lookAt(curLook);
+
+      /* the outro: the key becomes a torch that follows the pointer */
+      if (m.outro > 0) {
+        if (performance.now() - lastPointer > 2600 && !reduced) ndcT.set(0.25 + Math.sin(simT * 0.37) * 0.45, -0.25 + Math.sin(simT * 0.53) * 0.2);
+        ndc.lerp(ndcT, 0.08);
+        ray.setFromCamera(ndc, camera);
+        if (ray.ray.intersectPlane(floorPlane, tmpT)) hit.lerp(tmpT, 0.12);
+        key.position.lerp(tmpP.set(hit.x, 3.2, hit.z), m.outro);
+        key.color.copy(WARM_K);
+        key.intensity = Math.max(key.intensity * (1 - m.outro), 16 * m.outro);
+        fu.uKey.value.set(hit.x, hit.z, 3.0, 0.55 * m.outro);
+      } else fu.uKey.value.w = 0;
+
+      /* packets */
+      for (let j = 0; j < P; j++) {
+        let u = (pOff[j] + simT * 0.016) % 1;
+        const dg = u - tGate;
+        if (Math.abs(dg) < 0.035) u = tGate + dg * 0.35;
+        const tt = clamp(u, 0.001, 0.999);
+        curve.getPointAt(tt, tmpP); curve.getTangentAt(tt, tmpT);
+        tmpP.y = 0.14;
+        tmpQ.setFromUnitVectors(zAxis, tmpT.normalize());
+        packets.setMatrixAt(j, tmpM.compose(tmpP, tmpQ, one));
+        packets.setColorAt(j, u > tGate - 0.012 && u < tGate + 0.045 ? pColR : pColW);
+      }
+      packets.instanceMatrix.needsUpdate = true;
+      packets.instanceColor.needsUpdate = true;
+
+      renderer.render(scene, camera);
+      if (window.__dr) { window.__dr.calls = renderer.info.render.calls; window.__dr.tris = renderer.info.render.triangles; window.__dr.dpr = dpr; window.__dr.tier = tier; }
+      if (++rendered > 2) sample(dtMs, m);
+      if (hud) {
+        hudDts.push(dtMs); if (hudDts.length > 60) hudDts.shift();
+        if ((hudT += dt) > 0.5) {
+          hudT = 0;
+          const srt = hudDts.slice().sort((a, b) => a - b), med = srt[srt.length >> 1] || 16.7;
+          hud.textContent = `fps ${(1000 / med).toFixed(0)}  (median ${med.toFixed(1)} ms)\ndpr ${dpr.toFixed(2)}  tier ${tier}  ${Math.round(innerWidth * innerHeight * dpr * dpr / 1e5) / 10} MP\ncalls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(1)}k`;
+        }
+      }
+    },
+  };
+  document.documentElement.classList.add('webgl');
+  measure();
+  W.at = performance.now();                                   // the hall is ready: wake it
+}
+
+function fail() { no3d = true; document.documentElement.classList.add('no-webgl'); dirty = true; W.at = performance.now(); }
+
+/* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
+import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
+/* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
+import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
+const moonHost = $('.moon-host');
+if (moonHost && 'IntersectionObserver' in window) {
+  // mount only when the outlook comes near: its one-off shader compile never lands during the hall
+  const io = new IntersectionObserver(es => {
+    if (!es.some(e => e.isIntersecting)) return;
+    io.disconnect();
+    import('./moon.js').then(m => { try { m.mountMoon(moonHost); } catch (e) { console.warn('moon', e); } }).catch(() => {});
+  }, { rootMargin: '1200px 0px' });
+  io.observe(moonHost);
+}
+
+boot();
