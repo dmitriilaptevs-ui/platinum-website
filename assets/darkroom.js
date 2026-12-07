@@ -8,6 +8,9 @@ const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t *
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const N = 10;
+/* phones (set in <head>, before first paint): no WebGL hall and no scroll-jack. The stations are a plain list,
+   the light model reads their positions, and a CSS floor of ten light pools stands in for the hall. */
+const phone = document.documentElement.classList.contains('phone');
 const HUMAN = 6;                       // index of station 07, the one human decision
 const hero = $('#hero');
 const pipeline = $('#pipeline');
@@ -20,12 +23,16 @@ const viewport = $('.pipe-viewport');
 const canvas = $('.room');
 const fallback = $('.room-fallback');
 const themeMeta = document.querySelector('meta[name="theme-color"]');
+const pools = $$('.pool');
+const floor = $('.floor');
 
 /* ───────── page geometry, cached: the loop reads scrollY only ───────── */
-let G = { heroTop: 0, heroH: 1, pipeTop: 0, pipeH: 1, vh: 1, cardW: 300 };
+let G = { heroTop: 0, heroH: 1, pipeTop: 0, pipeH: 1, vh: 1, cardW: 300, rows: [] };
 function measure() {
   const y = scrollY, hr = hero.getBoundingClientRect(), pr = pipeline.getBoundingClientRect();
-  G = { heroTop: hr.top + y, heroH: Math.max(1, hr.height), pipeTop: pr.top + y, pipeH: pr.height, vh: innerHeight, cardW: stationsEl[0].getBoundingClientRect().width };
+  G = { heroTop: hr.top + y, heroH: Math.max(1, hr.height), pipeTop: pr.top + y, pipeH: pr.height, vh: innerHeight, cardW: stationsEl[0].getBoundingClientRect().width, rows: [] };
+  // phones: where each station row starts, and where the outro starts (the end of station 10)
+  if (phone) G.rows = [...stationsEl, outro].map(el => el.getBoundingClientRect().top + y);
   dirty = true;
 }
 
@@ -36,8 +43,17 @@ const M = { enter: 0, p: 0, u: 0, pools: new Float32Array(N), L: 1, i: 0, move: 
 function model() {
   const y = scrollY;
   M.enter = clamp((y - G.heroTop) / G.heroH);
-  M.p = clamp((y - G.pipeTop) / Math.max(1, G.pipeH - G.vh));
-  M.u = M.p * (N + 1);
+  if (phone) {
+    // a station goes dark while its row crosses a line 60 % down the screen
+    const probe = y + G.vh * 0.6, R = G.rows;
+    let u = 0;
+    if (probe >= R[N]) u = N + clamp((probe - R[N]) / (G.vh * 0.5));
+    else for (let i = N - 1; i >= 0; i--) if (probe >= R[i]) { u = i + clamp((probe - R[i]) / Math.max(1, R[i + 1] - R[i])); break; }
+    M.u = u; M.p = u / (N + 1);
+  } else {
+    M.p = clamp((y - G.pipeTop) / Math.max(1, G.pipeH - G.vh));
+    M.u = M.p * (N + 1);
+  }
   let sum = 0;
   for (let i = 0; i < N; i++) { M.pools[i] = 1 - smoothstep(i + 0.15, i + 1.05, M.u); sum += M.pools[i]; }
   M.L = (1 - 0.1 * M.enter) * sum / N;
@@ -82,9 +98,23 @@ canvas.after(film);
 /* ───────── DOM: written only when a value changes ───────── */
 const INK = [12, 14, 16], INK2 = [69, 77, 85], LUMEN = [233, 238, 242], STEEL = [138, 148, 157];
 const mixc = (a, b, k) => a.map((v, j) => Math.round(v + (b[j] - v) * k));
-const D = { s: -1, active: -1, tone: -1, outro: -1, gone: null, theme: -1, film: -1, lit: -1, hero: -1 };
+const D = { s: -1, active: -1, tone: -1, outro: -1, gone: null, theme: -1, film: -1, lit: -1, hero: -1, pools: new Float32Array(N).fill(-1), floor: -1 };
 function applyDom(m) {
-  if (Math.abs(m.s - D.s) > 1e-4 || G.cardW !== D.w) {
+  // the light floor and the station rows: one value per pool, written only when it changes
+  if (no3d) {
+    for (let j = 0; j < N; j++) {
+      const v = E.pools[j];
+      if (Math.abs(v - D.pools[j]) < 0.004) continue;
+      D.pools[j] = v;
+      pools[j]?.style.setProperty('--p', v.toFixed(3));
+      if (phone) stationsEl[j].style.setProperty('--p', v.toFixed(3));
+    }
+    const h = S.human.toFixed(2);
+    if (h !== D.h) { pools[HUMAN]?.style.setProperty('--h', h); if (phone) stationsEl[HUMAN].style.setProperty('--h', h); D.h = h; }
+    const f = phone ? 1 - 0.7 * m.enter : 1;
+    if (floor && Math.abs(f - D.floor) > 0.004) { floor.style.opacity = f.toFixed(3); D.floor = f; }
+  }
+  if (!phone && (Math.abs(m.s - D.s) > 1e-4 || G.cardW !== D.w)) {
     track.style.transform = `translate3d(${(-m.s * G.cardW).toFixed(1)}px,0,0)`;
     D.s = m.s; D.w = G.cardW;
   }
@@ -95,8 +125,8 @@ function applyDom(m) {
     D.active = active;
   }
   // the page darkens with the hall: a slow fade of the ground under the text, a quick crossover of the text itself
-  const tone = smoothstep(0.74, 0.3, E.L);
-  const k = smoothstep(0.4, 0.6, tone);
+  const tone = phone ? smoothstep(0.6, 0.45, E.L) : smoothstep(0.74, 0.3, E.L);   // phones: no scrims under the text, so a short crossover
+  const k = phone ? (tone >= 0.5 ? 1 : 0) : smoothstep(0.4, 0.6, tone);   // phones: text flips at mid-grey (>= 4.4:1 either side), never grey on grey
   if (Math.abs(tone - D.tone) > 0.003) {
     const st = pipeline.style;
     st.setProperty('--scrim-l', (1 - tone).toFixed(3));
@@ -122,7 +152,7 @@ function applyDom(m) {
     film.style.setProperty('--vig', Math.min(1, fv).toFixed(3));
     D.film = fv;
   }
-  if (Math.abs(m.outro - D.outro) > 0.002) {
+  if (!phone && Math.abs(m.outro - D.outro) > 0.002) {
     outro.style.opacity = m.outro.toFixed(3);
     head.style.opacity = viewport.style.opacity = (1 - m.outro).toFixed(3);
     D.outro = m.outro;
@@ -133,7 +163,11 @@ function applyDom(m) {
     film.classList.toggle('is-gone', m.gone);
     D.gone = m.gone;
   }
-  if (no3d && Math.abs(E.L - D.lit) > 0.003) { fallback.style.setProperty('--lit', E.L.toFixed(3)); D.lit = E.L; }
+  if (no3d && Math.abs(E.L - D.lit) > 0.003) {
+    fallback.style.setProperty('--lit', E.L.toFixed(3)); fallback.style.setProperty('--tone', tone.toFixed(3)); D.lit = E.L;
+    // phones: the ground skips mid-grey. Paper dims to light grey under dark text, then jumps to charcoal under light text and fades to black
+    if (phone) fallback.style.backgroundColor = 'rgb(' + (tone < 0.5 ? mixc([242, 243, 244], [181, 186, 191], tone * 2) : mixc([42, 45, 48], [0, 0, 0], tone * 2 - 1)).join(' ') + ')';
+  }
 }
 
 /* ───────── the cable: pull it, the inside keeps thinking ───────── */
@@ -581,7 +615,7 @@ async function boot() {
 function fail() { no3d = true; document.documentElement.classList.add('no-webgl'); dirty = true; W.at = performance.now(); }
 
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
-import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
+if (!phone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
 /* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
 import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
 const moonHost = $('.moon-host');
@@ -595,4 +629,4 @@ if (moonHost && 'IntersectionObserver' in window) {
   io.observe(moonHost);
 }
 
-boot();
+if (phone) fail(); else boot();

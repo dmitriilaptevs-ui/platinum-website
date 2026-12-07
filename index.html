@@ -6,7 +6,7 @@
   <title>Платинум — автономное производство</title>
   <meta name="description" content="ИИ-агенты ведут производство от тендера до отгрузки и сами принимают решения с низким риском. Запуск в производство утверждает инженер. Модель и данные остаются внутри контура предприятия.">
   <meta name="theme-color" content="#f2f3f4">
-  <script>document.documentElement.classList.add('js')</script>
+  <script>(d => { d.classList.add('js'); if (matchMedia('(max-width: 760px), (max-height: 520px)').matches) d.classList.add('phone'); })(document.documentElement)</script>
   <link rel="icon" type="image/svg+xml" href="assets/platinum-logo.svg">
   <link rel="preload" href="assets/fonts/golos-text-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/darkroom.css">
@@ -41,7 +41,21 @@
 <!-- HERO: the plant with the lights still on -->
 <section class="hero" id="hero" aria-labelledby="hero-title">
   <canvas class="room" aria-hidden="true"></canvas>
-  <div class="room-fallback" aria-hidden="true"></div>
+  <div class="room-fallback" aria-hidden="true">
+    <div class="floor"><div class="plane">
+      <svg class="lane" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="50,100 50,4"/></svg>
+      <i class="pool" style="--x:36%;--y:88%"></i>
+      <i class="pool" style="--x:64%;--y:88%"></i>
+      <i class="pool" style="--x:36%;--y:70%"></i>
+      <i class="pool" style="--x:64%;--y:70%"></i>
+      <i class="pool" style="--x:36%;--y:52%"></i>
+      <i class="pool" style="--x:64%;--y:52%"></i>
+      <i class="pool pool-h" style="--x:36%;--y:34%"></i>
+      <i class="pool" style="--x:64%;--y:34%"></i>
+      <i class="pool" style="--x:36%;--y:16%"></i>
+      <i class="pool" style="--x:64%;--y:16%"></i>
+    </div></div>
+  </div>
   <div class="hero-copy">
     <h1 id="hero-title" class="display">
       <span lang="ru"><span class="ln">Производство</span> <span class="ln">ведут <span class="nw">ИИ-агенты</span>.</span></span>
