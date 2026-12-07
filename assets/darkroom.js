@@ -195,9 +195,29 @@ if (rig && rigCtl) {
 /* ───────── the floor at work (the no-WebGL floor: phones, and desktops without WebGL) ─────────
    An agent hovers over every lamp; station 07 is a person. An order rides the centre line and stops at each pair
    of stations: the two agents lean in and scan it, at 07 it turns red for the person. When the lamps go out the
-   agents carry on; only their eyes are lit. Upright figures sit in screen space over the pools' projected centres. */
-const ACT = { on: false, layer: null, bots: [], beams: [], parcel: null, path: null, c: null, t0: 0, stop: -2, fade: -1 };
-const MOVE = 0.6, STOP = 1.25, CYCLE = 6 * MOVE + 5 * STOP, BOT = 0.27;   // BOT: agent width / pool width
+   agents carry on; only their eyes are lit. Upright figures sit in screen space over the pools' projected centres.
+   Now and then the person turns an order down: an arm goes up, a red cross, and the order goes back (amber) to an
+   earlier pair of stations; those agents rework their decision and send it back, and this time it is approved. */
+const ACT = { on: false, layer: null, bots: [], beams: [], parcel: null, path: null, c: null, route: null, leg: 0, legAt: 0, since: 1, phase: '', fade: -1 };
+const MOVE = 0.6, STOP = 1.25, BOT = 0.27;                     // seconds; BOT: agent width / pool width
+const GATE = 3;                                                // the row of stations 07 (the person) and 08
+
+/* one order's journey. Path points: 0 = entry, 1…5 = rows 0…4, 6 = exit. A leg is a move between points or a stop at a row. */
+function buildRoute() {
+  const reject = ACT.since >= 2 || Math.random() < 0.4;        // random, but never more than two clean runs in a row
+  ACT.since = reject ? 0 : ACT.since + 1;
+  const L = [], move = (a, b, d = MOVE, rw = false) => L.push({ move: true, a, b, d, rw }), stop = (row, mode, d = STOP) => L.push({ row, mode, d });
+  move(0, 1); stop(0, 'work'); move(1, 2); stop(1, 'work'); move(2, 3); stop(2, 'work'); move(3, GATE + 1);
+  if (reject) {
+    const back = Math.random() < 0.5 ? 1 : 2;                  // whose decision goes back: Finance/Design or Process/Supply
+    stop(GATE, 'reject', 1.7);
+    move(GATE + 1, back + 1, MOVE * 1.1 * (GATE - back), true);
+    stop(back, 'rework', 2.1);
+    move(back + 1, GATE + 1, MOVE * 1.1 * (GATE - back), true);
+  }
+  stop(GATE, 'approve', 1.7); move(GATE + 1, 5); stop(4, 'work'); move(5, 6);
+  return L;
+}
 function mountActivity() {
   if (ACT.on || !floor || pools.length !== N) return;
   const layer = document.createElement('div');
@@ -206,12 +226,13 @@ function mountActivity() {
   for (let j = 0; j < 2; j++) { const b = document.createElement('i'); b.className = 'beam'; layer.append(b); ACT.beams.push(b); }
   ACT.parcel = document.createElement('span');
   ACT.parcel.className = 'parcel';
+  ACT.parcel.innerHTML = '<i class="verdict"></i>';
   layer.append(ACT.parcel);
   for (let k = N - 1; k >= 0; k--) {                         // far to near: nearer figures overlap farther ones
     const el = document.createElement('span');
     el.className = k === HUMAN ? 'bot bot-h' : 'bot';
     el.style.setProperty('--k', k);
-    el.innerHTML = k === HUMAN ? '<span class="bot-in"><i class="h-head"></i><i class="h-body"></i></span>'
+    el.innerHTML = k === HUMAN ? '<span class="bot-in"><i class="h-arm"></i><i class="h-head"></i><i class="h-body"></i></span>'
       : '<span class="bot-in"><i class="bot-v"><b></b><b></b></i></span>';
     layer.append(el);
     ACT.bots[k] = el;
@@ -233,42 +254,70 @@ function placeBots() {
   });
   const R = [0, 1, 2, 3, 4].map(r => ({ x: (c[2 * r].x + c[2 * r + 1].x) / 2, y: (c[2 * r].y + c[2 * r + 1].y) / 2, w: (c[2 * r].w + c[2 * r + 1].w) / 2 }));
   ACT.path = [{ x: R[0].x, y: R[0].y + (R[0].y - R[1].y) * 0.9, w: R[0].w * 1.15 }, ...R, { x: R[4].x, y: R[4].y - (R[3].y - R[4].y) * 0.75, w: R[4].w * 0.85 }];
-  ACT.c = c; ACT.stop = -2;                                    // re-aim the beams at the next frame
+  ACT.c = c; ACT.phase = '';                                   // re-aim the beams at the next frame
 }
-function aimBeams(stop) {
-  ACT.bots.forEach(b => b.classList.remove('busy'));
+function aimBeams(row, ks, rework) {
   ACT.beams.forEach(b => b.classList.remove('on'));
-  ACT.parcel.classList.toggle('is-red', stop === 3);
-  if (stop < 0) return;
-  const P = ACT.path[stop + 1];
-  [2 * stop, 2 * stop + 1].forEach((k, j) => {
-    ACT.bots[k].classList.add('busy');
-    if (k === HUMAN) return;                                   // the person needs no scanner
+  if (row < 0) return;
+  const P = ACT.path[row + 1];
+  ks.forEach((k, j) => {
     const q = ACT.c[k], bw = q.w * BOT, ex = q.x, ey = q.y - bw * 1.25 * 1.12 + bw * 1.25 * 0.35;   // the visor of a hovering agent
     const dx = P.x - ex, dy = P.y - ey, beam = ACT.beams[j];
     beam.style.width = Math.hypot(dx, dy).toFixed(1) + 'px';
     beam.style.height = Math.max(1, bw * 0.07).toFixed(1) + 'px';
     beam.style.transform = `translate3d(${ex.toFixed(1)}px,${ey.toFixed(1)}px,0) rotate(${Math.atan2(dy, dx)}rad)`;
+    beam.classList.toggle('rework', rework);
     beam.classList.add('on');
   });
 }
+/* what the figures, beams and the order show in one phase of a leg; written only when the phase changes */
+function stage(leg, sub) {
+  const busy = [], beams = [];
+  let row = -1, rework = false, cls = '';
+  if (leg.move) {
+    if (leg.rw) cls = 'is-rework';
+  } else if (leg.mode === 'work' || leg.mode === 'rework') {
+    row = leg.row; rework = leg.mode === 'rework';
+    busy.push(2 * row, 2 * row + 1); beams.push(2 * row, 2 * row + 1);
+    if (rework) cls = 'is-rework';
+  } else {                                                     // at the person: review, then the verdict
+    row = GATE; busy.push(HUMAN);
+    cls = 'is-red';
+    if (sub >= 1) cls += leg.mode === 'reject' ? ' v-no' : ' v-ok';
+    if (leg.mode === 'approve' && sub >= 2) { busy.push(HUMAN + 1); beams.push(HUMAN + 1); }   // 08 takes it over
+  }
+  ACT.bots.forEach((b, k) => {
+    b.classList.toggle('busy', busy.includes(k));
+    b.classList.toggle('rework', rework && busy.includes(k));
+  });
+  ACT.bots[HUMAN].classList.toggle('deny', !leg.move && leg.mode === 'reject' && sub >= 1);
+  ACT.parcel.className = 'parcel ' + cls;
+  aimBeams(beams.length ? row : -1, beams, rework);
+}
 function activity(now) {
   if (!ACT.on || !ACT.path || reduced) return;
-  let rem = ((now - ACT.t0) / 1000) % CYCLE, pos = ACT.path[0], stop = -1, fade = 1;
-  for (let i = 0; i < 6; i++) {
-    if (rem < MOVE) {
-      const e = smoothstep(0, 1, rem / MOVE), a = ACT.path[i], b = ACT.path[i + 1];
-      pos = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, w: a.w + (b.w - a.w) * e };
-      if (i === 0) fade = rem / MOVE; else if (i === 5) fade = 1 - rem / MOVE;
-      break;
-    }
-    rem -= MOVE;
-    if (i < 5) { if (rem < STOP) { pos = ACT.path[i + 1]; stop = i; break; } rem -= STOP; }
+  if (!ACT.route || now - ACT.legAt > 20000) { ACT.route = buildRoute(); ACT.leg = 0; ACT.legAt = now; }   // first run, or back from a hidden tab
+  let leg = ACT.route[ACT.leg];
+  while (now - ACT.legAt >= leg.d * 1000) {
+    ACT.legAt += leg.d * 1000;
+    if (++ACT.leg >= ACT.route.length) { ACT.route = buildRoute(); ACT.leg = 0; }
+    leg = ACT.route[ACT.leg];
+  }
+  const u = (now - ACT.legAt) / (leg.d * 1000);
+  let pos, fade = 1, sub = 0;
+  if (leg.move) {
+    const e = smoothstep(0, 1, u), a = ACT.path[leg.a], b = ACT.path[leg.b];
+    pos = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, w: a.w + (b.w - a.w) * e };
+    if (leg.a === 0) fade = u; else if (leg.b === 6) fade = 1 - u;
+  } else {
+    pos = ACT.path[leg.row + 1];
+    if (leg.mode === 'reject' || leg.mode === 'approve') sub = u < 0.4 ? 0 : (leg.mode === 'approve' && u >= 0.62 ? 2 : 1);
   }
   const s = pos.w * 0.16 / 40;                                 // the parcel is 40 px wide at scale 1
   ACT.parcel.style.transform = `translate3d(${pos.x.toFixed(1)}px,${pos.y.toFixed(1)}px,0) scale(${s.toFixed(3)}) translate(-50%,-50%)`;
   if (Math.abs(fade - ACT.fade) > 0.01) { ACT.parcel.style.opacity = fade.toFixed(2); ACT.fade = fade; }
-  if (stop !== ACT.stop) { aimBeams(stop); ACT.stop = stop; }
+  const phase = ACT.leg + ':' + sub + ':' + ACT.route.length;
+  if (phase !== ACT.phase) { stage(leg, sub); ACT.phase = phase; }
 }
 
 /* ───────── one loop for the page and the hall ───────── */
