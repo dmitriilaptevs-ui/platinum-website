@@ -480,3 +480,37 @@ html:not(.js) .pipe-outro { position: static; opacity: 1; padding: 60px var(--gu
 }
 /* desktops without WebGL: the same floor, scaled for a wide screen */
 @media (min-width: 761px) { html:not(.phone) .plane { left: 6%; right: 6%; } html:not(.phone) .pool { width: 17%; } }
+
+/* ───── the floor at work: agents over the lamps, a person at 07, an order on the line (darkroom.js: mountActivity) ───── */
+.bots { position: absolute; inset: 0; pointer-events: none; transition: opacity .3s linear; }
+.bot { position: absolute; left: 0; top: 0; aspect-ratio: .8; translate: -50% -112%; --p: 1; }
+.bot::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -15%; height: 12%; border-radius: 50%; background: rgb(0 0 0 / calc(.3 * var(--p))); filter: blur(1px); }
+.bot-in { position: absolute; inset: 0; display: block; border-radius: 50% 50% 46% 46% / 56% 56% 44% 44%;
+  background: radial-gradient(ellipse 85% 75% at 36% 24%, color-mix(in srgb, #fff calc(var(--p) * 100%), #30353a), color-mix(in srgb, #d3d8dc calc(var(--p) * 100%), #171a1d) 60%, color-mix(in srgb, #858d94 calc(var(--p) * 100%), #08090a));
+  box-shadow: 0 1px 0 rgb(255 255 255 / .25) inset;
+  animation: bob 3.4s ease-in-out infinite; animation-delay: calc(var(--k) * -.43s); transition: rotate .4s var(--ease); }
+@keyframes bob { 50% { translate: 0 -9%; } }
+.bot.busy .bot-in { rotate: var(--lean); }
+/* the black glass face and two eyes; in the dark the eyes are all that is lit */
+.bot-v { position: absolute; left: 12%; right: 12%; top: 17%; height: 36%; border-radius: 50%; display: flex; justify-content: center; align-items: center; gap: 14%;
+  background: radial-gradient(ellipse at 40% 28%, #222a31, #020304 70%); }
+.bot-v b { width: 22%; height: 34%; border-radius: 50%; background: #e3f2ff;
+  box-shadow: 0 0 calc(2px + 6px * (1 - var(--p))) calc(1px * (1 - var(--p))) rgb(140 200 255 / .9); transition: box-shadow .3s, background-color .3s; }
+.bot-v b:first-child { rotate: 14deg; }
+.bot-v b:last-child { rotate: -14deg; }
+.bot.busy .bot-v b { background: #fff; box-shadow: 0 0 3px 1px rgb(150 210 255 / .95); }
+/* station 07: a person, standing, in red */
+.bot-h { aspect-ratio: .46; translate: -50% -100%; }
+.bot-h::after { bottom: -6%; }
+.bot-h .bot-in { background: none; box-shadow: none; animation: none; border-radius: 0; }
+.h-head { position: absolute; left: 31%; width: 38%; top: 0; aspect-ratio: 1; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px rgb(230 29 50 / .7); transition: box-shadow .3s; }
+.h-body { position: absolute; left: 14%; right: 14%; top: 22%; bottom: 0; border-radius: 42% 42% 12% 12% / 26% 26% 5% 5%; background: linear-gradient(90deg, #b5121f, var(--red) 45%, #ff4a5c 60%, var(--red) 75%, #9e0f1b); box-shadow: 0 0 10px rgb(230 29 50 / .5); }
+.bot-h.busy .h-head { box-shadow: 0 0 14px 5px rgb(230 29 50 / .95); }
+/* the order: dark on a lit floor, white once dark, red while the person decides */
+.parcel { position: absolute; left: 0; top: 0; width: 40px; height: 26px; border-radius: 5px; transform-origin: 0 0; opacity: 0; will-change: transform;
+  --c: color-mix(in srgb, var(--ink) calc((1 - var(--tone)) * 100%), #fff);
+  background: linear-gradient(color-mix(in srgb, var(--c) 70%, #fff) 0 30%, var(--c) 30%); box-shadow: 0 0 14px 3px color-mix(in srgb, var(--c) 45%, transparent); }
+.parcel.is-red { --c: var(--red); background: var(--red); box-shadow: 0 0 18px 5px rgb(230 29 50 / .7); }
+.beam { position: absolute; left: 0; top: 0; width: 0; height: 2px; border-radius: 2px; transform-origin: 0 50%; opacity: 0; transition: opacity .25s;
+  background: linear-gradient(90deg, color-mix(in srgb, #2a7fd4 calc((1 - var(--tone)) * 100%), #b4dcff), color-mix(in srgb, #2a7fd4 calc((1 - var(--tone)) * 100%), #b4dcff) 60%, transparent); }
+.beam.on { opacity: .9; }

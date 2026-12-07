@@ -33,6 +33,7 @@ function measure() {
   G = { heroTop: hr.top + y, heroH: Math.max(1, hr.height), pipeTop: pr.top + y, pipeH: pr.height, vh: innerHeight, cardW: stationsEl[0].getBoundingClientRect().width, rows: [] };
   // phones: where each station row starts, and where the outro starts (the end of station 10)
   if (phone) G.rows = [...stationsEl, outro].map(el => el.getBoundingClientRect().top + y);
+  placeBots();
   dirty = true;
 }
 
@@ -108,11 +109,12 @@ function applyDom(m) {
       D.pools[j] = v;
       pools[j]?.style.setProperty('--p', v.toFixed(3));
       if (phone) stationsEl[j].style.setProperty('--p', v.toFixed(3));
+      ACT.bots[j]?.style.setProperty('--p', v.toFixed(3));
     }
     const h = S.human.toFixed(2);
     if (h !== D.h) { pools[HUMAN]?.style.setProperty('--h', h); if (phone) stationsEl[HUMAN].style.setProperty('--h', h); D.h = h; }
-    const f = phone ? 1 - 0.7 * m.enter : 1;
-    if (floor && Math.abs(f - D.floor) > 0.004) { floor.style.opacity = f.toFixed(3); D.floor = f; }
+    const f = phone ? 1 - 0.6 * m.enter : 1;
+    if (floor && Math.abs(f - D.floor) > 0.004) { floor.style.opacity = f.toFixed(3); if (ACT.layer) ACT.layer.style.opacity = f.toFixed(3); D.floor = f; }
   }
   if (!phone && (Math.abs(m.s - D.s) > 1e-4 || G.cardW !== D.w)) {
     track.style.transform = `translate3d(${(-m.s * G.cardW).toFixed(1)}px,0,0)`;
@@ -190,6 +192,85 @@ if (rig && rigCtl) {
   $('.wire', rig).addEventListener('click', () => set(rig.dataset.cable !== 'out'));
 }
 
+/* ───────── the floor at work (the no-WebGL floor: phones, and desktops without WebGL) ─────────
+   An agent hovers over every lamp; station 07 is a person. An order rides the centre line and stops at each pair
+   of stations: the two agents lean in and scan it, at 07 it turns red for the person. When the lamps go out the
+   agents carry on; only their eyes are lit. Upright figures sit in screen space over the pools' projected centres. */
+const ACT = { on: false, layer: null, bots: [], beams: [], parcel: null, path: null, c: null, t0: 0, stop: -2, fade: -1 };
+const MOVE = 0.6, STOP = 1.25, CYCLE = 6 * MOVE + 5 * STOP, BOT = 0.27;   // BOT: agent width / pool width
+function mountActivity() {
+  if (ACT.on || !floor || pools.length !== N) return;
+  const layer = document.createElement('div');
+  layer.className = 'bots';
+  layer.setAttribute('aria-hidden', 'true');
+  for (let j = 0; j < 2; j++) { const b = document.createElement('i'); b.className = 'beam'; layer.append(b); ACT.beams.push(b); }
+  ACT.parcel = document.createElement('span');
+  ACT.parcel.className = 'parcel';
+  layer.append(ACT.parcel);
+  for (let k = N - 1; k >= 0; k--) {                         // far to near: nearer figures overlap farther ones
+    const el = document.createElement('span');
+    el.className = k === HUMAN ? 'bot bot-h' : 'bot';
+    el.style.setProperty('--k', k);
+    el.innerHTML = k === HUMAN ? '<span class="bot-in"><i class="h-head"></i><i class="h-body"></i></span>'
+      : '<span class="bot-in"><i class="bot-v"><b></b><b></b></i></span>';
+    layer.append(el);
+    ACT.bots[k] = el;
+  }
+  floor.after(layer);                                          // outside the floor's fade mask; same opacity, set in applyDom
+  ACT.layer = layer; ACT.on = true; ACT.t0 = performance.now();
+  if (reduced) ACT.parcel.hidden = true;
+  placeBots();
+}
+function placeBots() {
+  if (!ACT.on) return;
+  const fr = ACT.layer.getBoundingClientRect();
+  const c = pools.map(p => { const r = p.getBoundingClientRect(); return { x: r.left - fr.left + r.width / 2, y: r.top - fr.top + r.height / 2, w: r.width }; });
+  if (!c[0].w) return;                                         // not laid out yet
+  c.forEach((q, k) => {
+    const b = ACT.bots[k].style;
+    b.left = q.x.toFixed(1) + 'px'; b.top = q.y.toFixed(1) + 'px'; b.width = (q.w * BOT).toFixed(1) + 'px';
+    b.setProperty('--lean', (k % 2 ? -11 : 11) + 'deg');
+  });
+  const R = [0, 1, 2, 3, 4].map(r => ({ x: (c[2 * r].x + c[2 * r + 1].x) / 2, y: (c[2 * r].y + c[2 * r + 1].y) / 2, w: (c[2 * r].w + c[2 * r + 1].w) / 2 }));
+  ACT.path = [{ x: R[0].x, y: R[0].y + (R[0].y - R[1].y) * 0.9, w: R[0].w * 1.15 }, ...R, { x: R[4].x, y: R[4].y - (R[3].y - R[4].y) * 0.75, w: R[4].w * 0.85 }];
+  ACT.c = c; ACT.stop = -2;                                    // re-aim the beams at the next frame
+}
+function aimBeams(stop) {
+  ACT.bots.forEach(b => b.classList.remove('busy'));
+  ACT.beams.forEach(b => b.classList.remove('on'));
+  ACT.parcel.classList.toggle('is-red', stop === 3);
+  if (stop < 0) return;
+  const P = ACT.path[stop + 1];
+  [2 * stop, 2 * stop + 1].forEach((k, j) => {
+    ACT.bots[k].classList.add('busy');
+    if (k === HUMAN) return;                                   // the person needs no scanner
+    const q = ACT.c[k], bw = q.w * BOT, ex = q.x, ey = q.y - bw * 1.25 * 1.12 + bw * 1.25 * 0.35;   // the visor of a hovering agent
+    const dx = P.x - ex, dy = P.y - ey, beam = ACT.beams[j];
+    beam.style.width = Math.hypot(dx, dy).toFixed(1) + 'px';
+    beam.style.height = Math.max(1, bw * 0.07).toFixed(1) + 'px';
+    beam.style.transform = `translate3d(${ex.toFixed(1)}px,${ey.toFixed(1)}px,0) rotate(${Math.atan2(dy, dx)}rad)`;
+    beam.classList.add('on');
+  });
+}
+function activity(now) {
+  if (!ACT.on || !ACT.path || reduced) return;
+  let rem = ((now - ACT.t0) / 1000) % CYCLE, pos = ACT.path[0], stop = -1, fade = 1;
+  for (let i = 0; i < 6; i++) {
+    if (rem < MOVE) {
+      const e = smoothstep(0, 1, rem / MOVE), a = ACT.path[i], b = ACT.path[i + 1];
+      pos = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, w: a.w + (b.w - a.w) * e };
+      if (i === 0) fade = rem / MOVE; else if (i === 5) fade = 1 - rem / MOVE;
+      break;
+    }
+    rem -= MOVE;
+    if (i < 5) { if (rem < STOP) { pos = ACT.path[i + 1]; stop = i; break; } rem -= STOP; }
+  }
+  const s = pos.w * 0.16 / 40;                                 // the parcel is 40 px wide at scale 1
+  ACT.parcel.style.transform = `translate3d(${pos.x.toFixed(1)}px,${pos.y.toFixed(1)}px,0) scale(${s.toFixed(3)}) translate(-50%,-50%)`;
+  if (Math.abs(fade - ACT.fade) > 0.01) { ACT.parcel.style.opacity = fade.toFixed(2); ACT.fade = fade; }
+  if (stop !== ACT.stop) { aimBeams(stop); ACT.stop = stop; }
+}
+
 /* ───────── one loop for the page and the hall ───────── */
 let dirty = true, lastY = -1, no3d = false, hall = null, last = performance.now();
 addEventListener('resize', () => { measure(); hall?.resize(); }, { passive: true });
@@ -214,6 +295,7 @@ function loop(now) {
   E.L = S.L * W.amb;
   for (let j = 0; j < N; j++) E.pools[j] = S.pools[j] * W.lamp[j];
   if (dirty || moving || waking) applyDom(m);
+  if (ACT.on && !m.gone && !document.hidden) activity(now);
   if (hall && !m.gone && !document.hidden) {
     if (!reduced || dirty || moving || waking || hall.pending()) hall.render(dt, dtMs, m);
   }
@@ -612,7 +694,7 @@ async function boot() {
   W.at = performance.now();                                   // the hall is ready: wake it
 }
 
-function fail() { no3d = true; document.documentElement.classList.add('no-webgl'); dirty = true; W.at = performance.now(); }
+function fail() { no3d = true; document.documentElement.classList.add('no-webgl'); dirty = true; W.at = performance.now(); mountActivity(); }
 
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
 if (!phone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
