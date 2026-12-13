@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="12" y1="135" x2="59" y2="334">
+      <stop offset="0" stop-color="#8d99ac" />
+      <stop offset=".21" stop-color="#94a3b7" />
+      <stop offset=".37" stop-color="#414c5d" />
+      <stop offset=".57" stop-color="#171e2a" />
+      <stop offset=".74" stop-color="#8291a3" />
+      <stop offset=".89" stop-color="#28303e" />
+      <stop offset="1" stop-color="#95a6bd" />
+    </linearGradient>
+    <radialGradient id="belly" gradientUnits="userSpaceOnUse" cx="180" cy="226.136" r="145" gradientTransform="scale(1 .88)">
+      <stop offset="0" stop-color="#fcfefe" />
+      <stop offset=".58" stop-color="#d9e2ed" />
+      <stop offset=".78" stop-color="#8a98ac" />
+      <stop offset=".91" stop-color="#475368" />
+      <stop offset=".97" stop-color="#8191aa" />
+      <stop offset="1" stop-color="#dcecff" />
+    </radialGradient>
+    <linearGradient id="wing" gradientUnits="userSpaceOnUse" x1="12" y1="150" x2="111" y2="288">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset=".17" stop-color="#c8d2df" />
+      <stop offset=".32" stop-color="#8490a4" />
+      <stop offset=".45" stop-color="#414d63" />
+      <stop offset=".55" stop-color="#8997ac" />
+      <stop offset=".63" stop-color="#dbe5ee" />
+      <stop offset=".78" stop-color="#68768b" />
+      <stop offset="1" stop-color="#272f42" />
+    </linearGradient>
+    <linearGradient id="band" gradientUnits="userSpaceOnUse" x1="14" y1="142" x2="114" y2="282">
+      <stop offset="0" stop-color="#728199" />
+      <stop offset=".31" stop-color="#111927" />
+      <stop offset=".59" stop-color="#38455b" />
+      <stop offset=".72" stop-color="#0e1520" />
+      <stop offset="1" stop-color="#697484" />
+    </linearGradient>
+    <radialGradient id="pearl" gradientUnits="userSpaceOnUse" cx="153" cy="142.857" r="236" gradientTransform="scale(1 .84)">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset=".26" stop-color="#f6faff" />
+      <stop offset=".54" stop-color="#e4eaf3" />
+      <stop offset=".75" stop-color="#b3bfd3" />
+      <stop offset=".91" stop-color="#738097" />
+      <stop offset="1" stop-color="#4d5b74" />
+    </radialGradient>
+    <linearGradient id="tip" gradientUnits="userSpaceOnUse" x1="55" y1="114" x2="59" y2="157">
+      <stop offset="0" stop-color="#eaf5ff" />
+      <stop offset=".5" stop-color="#f7fbff" stop-opacity=".38" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="119" y1="128" x2="51" y2="224">
+      <stop offset="0" stop-color="#fff" stop-opacity="0" />
+      <stop offset=".34" stop-color="#fff" stop-opacity=".78" />
+      <stop offset=".62" stop-color="#eaf2fc" stop-opacity=".08" />
+      <stop offset=".86" stop-color="#8395ae" stop-opacity=".41" />
+      <stop offset="1" stop-color="#f1faff" stop-opacity=".9" />
+    </linearGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="131" cy="294.737" r="119" gradientTransform="scale(1 .38)">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset=".52" stop-color="#fff" stop-opacity=".8" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lip" gradientUnits="userSpaceOnUse" x1="196" y1="115" x2="207" y2="282">
+      <stop offset="0" stop-color="#7d8b9c" />
+      <stop offset=".19" stop-color="#e3ebf5" />
+      <stop offset=".44" stop-color="#8a97a9" />
+      <stop offset=".68" stop-color="#475165" />
+      <stop offset=".84" stop-color="#b6c4d9" />
+      <stop offset="1" stop-color="#fff" />
+    </linearGradient>
+    <linearGradient id="bezel" gradientUnits="userSpaceOnUse" x1="191" y1="120" x2="205" y2="272">
+      <stop offset="0" stop-color="#202835" />
+      <stop offset=".18" stop-color="#56657b" />
+      <stop offset=".42" stop-color="#121927" />
+      <stop offset=".77" stop-color="#090f17" />
+      <stop offset=".94" stop-color="#39445a" />
+      <stop offset="1" stop-color="#687386" />
+    </linearGradient>
+    <radialGradient id="glass" gradientUnits="userSpaceOnUse" cx="213" cy="257.895" r="125" gradientTransform="scale(1 .76)">
+      <stop offset="0" stop-color="#010409" />
+      <stop offset=".62" stop-color="#03070e" />
+      <stop offset=".81" stop-color="#0d1523" />
+      <stop offset=".93" stop-color="#243043" />
+      <stop offset="1" stop-color="#080d15" />
+    </radialGradient>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="190" y1="123" x2="201" y2="180">
+      <stop offset="0" stop-color="#8193ac" />
+      <stop offset=".32" stop-color="#3c4b61" />
+      <stop offset=".68" stop-color="#182233" />
+      <stop offset="1" stop-color="#101828" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="shine" gradientUnits="userSpaceOnUse" x1="120" y1="152" x2="270" y2="128">
+      <stop offset="0" stop-color="#fff" stop-opacity=".08" />
+      <stop offset=".24" stop-color="#fff" stop-opacity=".72" />
+      <stop offset=".59" stop-color="#e6f6ff" stop-opacity=".13" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <path fill="url(#edge)" d="M200 80C133 80 111 143 59 138C35 136 12 100 12 134C12 186 34 232 72 234C109 236 110 245 136 283C153 308 172 320 200 320C228 320 247 308 264 283C290 245 291 236 328 234C366 232 388 186 388 134C388 100 365 136 341 138C289 143 267 80 200 80Z" />
+  <path fill="url(#belly)" d="M82 215Q200 135 318 215C295 235 284 246 263 281C247 306 227 318 200 318C173 318 153 306 137 281C116 246 105 235 82 215Z" />
+  <g id="fin">
+    <path fill="url(#wing)" d="M13 134C14 188 36 228 72 230C103 231 114 240 129 259C119 234 122 192 91 171Z" />
+    <path fill="url(#band)" d="M14 144C24 200 51 221 82 223C104 225 114 238 135 269C117 222 104 193 91 172Z" />
+    <path fill="#e6f7ff" opacity=".65" d="M23 181C47 223 69 216 91 220C69 219 44 224 23 181Z" />
+  </g>
+  <use href="#fin" transform="translate(400 0) scale(-1 1)" />
+  <path fill="url(#pearl)" d="M200 81.5C135 81.5 111 145 59 139C35 137 13 103 13 134C13 178 41 205 75 207C101 209 112 231 133 267C150 296 174 310 200 310C226 310 250 296 267 267C288 231 299 209 325 207C359 205 387 178 387 134C387 103 365 137 341 139C289 145 265 81.5 200 81.5Z" />
+  <g id="foil">
+    <path fill="url(#fold)" d="M14 134C48 177 100 137 143 109C124 143 94 210 124 247C91 193 73 217 42 192C19 172 14 150 14 134Z" />
+    <path fill="url(#tip)" d="M14 132C14 106 36 139 59 140C82 142 102 131 118 119C82 162 24 166 14 132Z" />
+    <path fill="#fff" opacity=".9" d="M15 126C44 151 70 153 116 119C90 145 54 165 15 126Z" />
+    <path fill="#f4fcff" opacity=".8" d="M18 158C47 209 76 191 103 218C78 198 44 211 18 158Z" />
+  </g>
+  <use href="#foil" transform="translate(400 0) scale(-1 1)" />
+  <path fill="url(#glow)" d="M58 149C111 144 136 83 200 83C258 83 276 122 316 138L244 177L95 176Z" />
+  <path fill="#fff" opacity=".86" d="M93 133C140 105 149 85 201 85C155 89 143 110 93 133Z" />
+  <path fill="#e4f0ff" opacity=".36" d="M142 278Q184 319 236 297Q186 323 142 278Z" />
+  <path fill="url(#lip)" d="M200 113C127 113 85 149 94 203C102 252 146 278 200 278C254 278 298 252 306 203C315 149 273 113 200 113Z" />
+  <path fill="url(#bezel)" d="M200 117C128 117 89 152 98 202C106 247 147 271 200 271C253 271 294 247 302 202C311 152 272 117 200 117Z" />
+  <path fill="url(#glass)" d="M200 123C132 123 95 155 104 202C112 242 150 265 200 265C250 265 288 242 296 202C305 155 268 123 200 123Z" />
+  <path fill="url(#sky)" d="M107 176C111 147 144 125 200 125C251 125 282 145 291 166C226 143 163 168 107 176Z" />
+  <path fill="url(#shine)" d="M114 166C129 134 193 115 252 138C207 125 140 137 114 166Z" />
+  <path fill="#c1d6f2" opacity=".23" d="M135 239C171 266 227 262 262 244C230 264 171 268 135 239Z" />
+</svg>

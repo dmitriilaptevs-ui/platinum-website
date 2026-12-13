@@ -6,10 +6,10 @@
   <title>Платинум — автономное производство</title>
   <meta name="description" content="ИИ-агенты ведут производство от тендера до отгрузки и сами принимают решения с низким риском. Запуск в производство утверждает инженер. Модель и данные остаются внутри контура предприятия.">
   <meta name="theme-color" content="#f2f3f4">
-  <script>(d => { d.classList.add('js'); if (matchMedia('(max-width: 760px), (max-height: 520px)').matches) d.classList.add('phone'); })(document.documentElement)</script>
+  <script>(d => { d.classList.add('js'); if (matchMedia('(max-width: 760px), (max-height: 520px), (max-aspect-ratio: 4/5)').matches) d.classList.add('phone'); })(document.documentElement)</script>
   <link rel="icon" type="image/svg+xml" href="assets/platinum-logo.svg">
   <link rel="preload" href="assets/fonts/golos-text-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/darkroom.css">
+  <link rel="stylesheet" href="assets/darkroom.css?v=wing">
   <script type="importmap">{ "imports": { "three": "./assets/vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -26,7 +26,7 @@
     <a class="tab" href="people/"><span lang="ru">Люди</span><span lang="en">People</span></a>
   </nav>
   <span class="meter" aria-hidden="true">
-    <span class="meter-cells"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="meter-cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="meter-lbl"><span lang="ru">свет</span><span lang="en">light</span></span>
     <b class="meter-val">100&nbsp;%</b>
   </span>
@@ -57,103 +57,117 @@
     </div></div>
   </div>
   <div class="hero-copy">
+    <p class="hall-name"><span lang="ru">Тёмный&nbsp;цех</span><span lang="en">Dark factory</span></p>
     <h1 id="hero-title" class="display">
-      <span lang="ru"><span class="ln">Производство</span> <span class="ln">ведут <span class="nw">ИИ-агенты</span>.</span></span>
-      <span lang="en"><span class="ln">AI agents operate</span> <span class="ln">the factory.</span></span>
+      <span lang="ru"><span class="ln">Свет гаснет.</span> <span class="ln">Цех работает.</span></span>
+      <span lang="en"><span class="ln">Lights off.</span> <span class="ln">Factory on.</span></span>
     </h1>
-    <p class="hero-sub"><span lang="ru">От&nbsp;тендера до&nbsp;отгрузки агенты сами принимают решения с&nbsp;низким риском. Запуск в&nbsp;производство утверждает инженер.</span><span lang="en">From tender to shipment, agents make low-risk decisions on their own. An engineer approves the release to production.</span></p>
+    <p class="hero-sub"><span lang="ru">Когда <span class="nw">ИИ-агент</span> или&nbsp;робот берёт на&nbsp;себя операцию, над&nbsp;участком гаснет свет. Запуск производства утверждает инженер.</span><span lang="en">As an AI agent or a robot takes over each step, the light above that station goes out. An engineer approves the start of production.</span></p>
   </div>
-  <a class="scroll-cue" href="#pipeline"><span lang="ru">Операция переходит к&nbsp;агентам&nbsp;— в&nbsp;цехе гаснет&nbsp;свет</span><span lang="en">With every operation handed to the agents, a light goes&nbsp;out</span></a>
+  <a class="scroll-cue" href="#pipeline"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></svg><span lang="ru">Пройти путь&nbsp;заказа</span><span lang="en">Follow an&nbsp;order</span></a>
 </section>
 
 <!-- PROCESS: one order, ten operations -->
 <section class="pipeline" id="pipeline" aria-labelledby="pipe-title">
   <div class="pipe-sticky">
     <div class="pipe-head">
-      <h2 id="pipe-title" class="display-2"><span lang="ru">Один заказ. Десять операций. Одно решение человека.</span><span lang="en">One order. Ten operations. One human decision.</span></h2>
+      <h2 id="pipe-title" class="display-2"><span lang="ru">Один заказ, десять операций.</span><span lang="en">One order, ten operations.</span></h2>
       <p class="legend">
-        <span class="badge now"><span lang="ru">сегодня</span><span lang="en">today</span></span><span lang="ru">агент выполняет ежедневно, критичные шаги подтверждает сотрудник</span><span lang="en">the agent does it daily; an employee confirms critical&nbsp;steps</span>
-        <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span><span lang="ru">полная автономность</span><span lang="en">full autonomy</span>
+        <span class="badge now"><span lang="ru">Сегодня</span><span lang="en">Today</span></span><span lang="ru">агенты уже работают на&nbsp;этом&nbsp;этапе</span><span lang="en">agents already work at this&nbsp;stage</span>
+        <span class="badge goal"><span lang="ru">Цель</span><span lang="en">Goal</span></span><span lang="ru">этап предстоит автоматизировать</span><span lang="en">automation is planned</span>
       </p>
     </div>
     <div class="pipe-viewport">
       <ol class="pipe-track">
         <li class="st" data-status="now">
-          <span class="st-n">01</span>
+          <span class="st-n">01 <span>/ 10</span></span>
           <h3><span lang="ru">Тендер</span><span lang="en">Tender</span></h3>
           <p><span lang="ru">Анализ закупки и&nbsp;ТЗ. Рекомендация по&nbsp;участию с&nbsp;обоснованием.</span><span lang="en">Tender and specification review. A bid recommendation with its reasoning.</span></p>
           <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, аналитик</span><span lang="en">AI agent, analyst</span></p>
           <span class="badge now"><span lang="ru">сегодня</span><span lang="en">today</span></span>
         </li>
         <li class="st" data-status="goal">
-          <span class="st-n">02</span>
+          <span class="st-n">02 <span>/ 10</span></span>
           <h3><span lang="ru">Расчёт</span><span lang="en">Costing</span></h3>
           <p><span lang="ru">Себестоимость и&nbsp;цена с&nbsp;разбивкой по&nbsp;статьям затрат.</span><span lang="en">Cost and price, itemised by cost&nbsp;line.</span></p>
           <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, сметчик</span><span lang="en">AI agent, estimator</span></p>
           <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
         </li>
         <li class="st" data-status="goal">
-          <span class="st-n">03</span>
+          <span class="st-n">03 <span>/ 10</span></span>
           <h3><span lang="ru">Финансы</span><span lang="en">Finance</span></h3>
           <p><span lang="ru">Счета, авансы, платежи поставщикам. Деньги движутся вместе с&nbsp;заказом.</span><span lang="en">Invoices, advances, supplier payments. Money moves with the&nbsp;order.</span></p>
           <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, финансист</span><span lang="en">AI agent, finance</span></p>
           <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
         </li>
         <li class="st" data-status="goal">
-          <span class="st-n">04</span>
+          <span class="st-n">04 <span>/ 10</span></span>
           <h3><span lang="ru">Конструирование</span><span lang="en">Design</span></h3>
           <p><span lang="ru"><span class="nw">3D-модель</span> в&nbsp;CAD и&nbsp;конструкторская документация по&nbsp;чертежу заказчика. Контроль редакций.</span><span lang="en">3D CAD model and design documentation from the customer’s drawing. Revision control.</span></p>
           <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, конструктор</span><span lang="en">AI agent, design engineer</span></p>
           <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
         </li>
         <li class="st" data-status="goal">
-          <span class="st-n">05</span>
+          <span class="st-n">05 <span>/ 10</span></span>
           <h3><span lang="ru">Технология</span><span lang="en">Process engineering</span></h3>
           <p><span lang="ru">Управляющая программа (<span class="nw">G-код</span>) или&nbsp;рецептура. Обязательная симуляция до&nbsp;запуска.</span><span lang="en">CNC program (<span class="nw">G-code</span>) or recipe. Mandatory simulation before release.</span></p>
           <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>, технолог</span><span lang="en">AI agent, process engineer</span></p>
           <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
         </li>
         <li class="st" data-status="now">
-          <span class="st-n">06</span>
+          <span class="st-n">06 <span>/ 10</span></span>
           <h3><span lang="ru">Снабжение</span><span lang="en">Procurement</span></h3>
           <p><span lang="ru">Контроль остатков, закупка сырья. Мобильный робот доставляет заготовку к&nbsp;станку.</span><span lang="en">Stock control and raw material purchasing. A mobile robot delivers the blank to the machine.</span></p>
           <p class="st-who"><span class="who-ico robot" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span> и&nbsp;мобильный&nbsp;робот</span><span lang="en">AI agent and mobile&nbsp;robot</span></p>
           <span class="badge now"><span lang="ru">сегодня: контроль остатков</span><span lang="en">today: stock control</span></span>
         </li>
         <li class="st st-human" data-status="human">
-          <span class="st-n">07</span>
+          <span class="st-n">07 <span>/ 10</span></span>
           <h3><span lang="ru">Решение</span><span lang="en">Decision</span></h3>
           <p><span lang="ru">Утверждение запуска в&nbsp;производство. Единственная операция, которая остаётся за&nbsp;человеком.</span><span lang="en">Approval of release to production. The only operation that stays with a person.</span></p>
           <p class="st-who"><span class="who-ico human" aria-hidden="true"></span><span lang="ru">Инженер</span><span lang="en">Engineer</span></p>
           <span class="badge human"><span lang="ru">всегда</span><span lang="en">always</span></span>
         </li>
         <li class="st" data-status="goal">
-          <span class="st-n">08</span>
+          <span class="st-n">08 <span>/ 10</span></span>
           <h3><span lang="ru">Производство</span><span lang="en">Production</span></h3>
           <p><span lang="ru">Манипулятор устанавливает заготовку, станок ведёт обработку, датчики контролируют каждую деталь.</span><span lang="en">A robot arm loads the blank, the machine cuts, sensors check every&nbsp;part.</span></p>
           <p class="st-who"><span class="who-ico robot" aria-hidden="true"></span><span lang="ru">Роботы и&nbsp;станки</span><span lang="en">Robots and machine&nbsp;tools</span></p>
           <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
         </li>
         <li class="st" data-status="goal">
-          <span class="st-n">09</span>
+          <span class="st-n">09 <span>/ 10</span></span>
           <h3><span lang="ru">Упаковка</span><span lang="en">Packing</span></h3>
           <p><span lang="ru">Укладка, маркировка, сверка количества.</span><span lang="en">Stacking, labelling, count&nbsp;check.</span></p>
           <p class="st-who"><span class="who-ico robot" aria-hidden="true"></span><span lang="ru">Робот-упаковщик</span><span lang="en">Packing&nbsp;robot</span></p>
           <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
         </li>
         <li class="st" data-status="goal">
-          <span class="st-n">10</span>
+          <span class="st-n">10 <span>/ 10</span></span>
           <h3><span lang="ru">Отгрузка</span><span lang="en">Shipping</span></h3>
           <p><span lang="ru">Транспорт заказан до&nbsp;конца обработки.</span><span lang="en">Transport is booked before machining&nbsp;ends.</span></p>
           <p class="st-who"><span class="who-ico agent" aria-hidden="true"></span><span lang="ru"><span class="nw">ИИ-агент</span>,&nbsp;логист</span><span lang="en">AI agent, logistics</span></p>
           <span class="badge goal"><span lang="ru">цель</span><span lang="en">goal</span></span>
         </li>
       </ol>
-      <div class="pipe-wire" aria-hidden="true"><span class="pipe-packet"></span></div>
+      <div class="pipe-nav">
+        <button type="button" class="step-back" aria-label="Предыдущая операция" data-label-ru="Предыдущая операция" data-label-en="Previous operation"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"/></svg></button>
+        <div class="pipe-lamps"><button type="button" data-step="0" aria-label="Тендер" data-label-ru="Тендер" data-label-en="Tender"></button>
+<button type="button" data-step="1" aria-label="Расчёт" data-label-ru="Расчёт" data-label-en="Costing"></button>
+<button type="button" data-step="2" aria-label="Финансы" data-label-ru="Финансы" data-label-en="Finance"></button>
+<button type="button" data-step="3" aria-label="Конструирование" data-label-ru="Конструирование" data-label-en="Design"></button>
+<button type="button" data-step="4" aria-label="Технология" data-label-ru="Технология" data-label-en="Process engineering"></button>
+<button type="button" data-step="5" aria-label="Снабжение" data-label-ru="Снабжение" data-label-en="Procurement"></button>
+<button type="button" data-step="6" aria-label="Решение" data-label-ru="Решение" data-label-en="Decision"></button>
+<button type="button" data-step="7" aria-label="Производство" data-label-ru="Производство" data-label-en="Production"></button>
+<button type="button" data-step="8" aria-label="Упаковка" data-label-ru="Упаковка" data-label-en="Packing"></button>
+<button type="button" data-step="9" aria-label="Отгрузка" data-label-ru="Отгрузка" data-label-en="Shipping"></button></div>
+        <button type="button" class="step-next" aria-label="Следующая операция" data-label-ru="Следующая операция" data-label-en="Next operation"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button>
+      </div>
     </div>
     <div class="pipe-outro">
-      <p class="outro-big"><span lang="ru">Производству не&nbsp;нужен&nbsp;свет.</span><span lang="en">Production needs no&nbsp;light.</span></p>
-      <p class="outro-lines"><span lang="ru">Свет нужен людям. Агентам и&nbsp;станкам&nbsp;—&nbsp;нет.<br>Так работает тёмный цех.<br>За&nbsp;человеком остаётся одно решение&nbsp;— запуск.</span><span lang="en">Light is for people. Agents and machines work without it.<br>This is a dark factory.<br>One decision stays with a person: the release.</span></p>
+      <p class="outro-big"><span lang="ru">В&nbsp;цехе остался один&nbsp;огонь.</span><span lang="en">One light stays&nbsp;on.</span></p>
+      <p class="outro-lines"><span lang="ru">Станки продолжают работать в&nbsp;темноте. Красным горит место инженера. Только он даёт команду на&nbsp;запуск.</span><span lang="en">Machines keep working in the dark. The engineer’s station glows red. Only the engineer can release the&nbsp;order.</span></p>
     </div>
   </div>
 </section>
@@ -321,6 +335,6 @@
   <span lang="ru">ООО «ПЛАТИНУМ-Сервис» · с&nbsp;2016&nbsp;года</span><span lang="en">PLATINUM-Service LLC · since&nbsp;2016</span>
   <span lang="ru">Сайт не&nbsp;загружает ресурсы со&nbsp;сторонних серверов.</span><span lang="en">This site loads nothing from third-party servers.</span>
 </footer>
-<script type="module" src="assets/darkroom.js"></script>
+<script type="module" src="assets/darkroom.js?v=wing"></script>
 </body>
 </html>

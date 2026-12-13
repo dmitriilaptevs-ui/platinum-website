@@ -31,14 +31,14 @@ const cells = meter ? $$('.meter-cells i', meter) : [];
 const reading = meter ? $('.meter-val', meter) : null;
 let lastMeter = -1;
 
-/** The light meter: v = 0…1. Six cells, the last one partially lit. */
+/** The light meter: v = 0…1. One cell for each operation. */
 export function setMeter(v) {
   if (!meter) return;
   const q = Math.round(clamp(v) * 100);
   if (q === lastMeter) return;
   lastMeter = q;
   const on = (q / 100) * cells.length;
-  cells.forEach((c, k) => { c.style.opacity = String(Math.max(0.16, clamp(on - k))); });
+  cells.forEach((c, k) => { c.style.opacity = String(Math.max(0.16, clamp(on - (meter.dataset.mode === 'static' ? k : cells.length - 1 - k)))); });
   if (reading && meter.dataset.mode !== 'static') reading.textContent = q + ' %';
 }
 

@@ -2,7 +2,7 @@
 // Rendering budget: no post-processing, native MSAA, a pixel budget instead of a fixed ratio,
 // a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
 // computes every light pool in one shader, instanced beams, sprite glows, blob shadows.
-import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js';
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=wing';
 
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,9 +14,8 @@ const phone = document.documentElement.classList.contains('phone');
 const HUMAN = 6;                       // index of station 07, the one human decision
 const hero = $('#hero');
 const pipeline = $('#pipeline');
-const track = $('.pipe-track');
-const stationsEl = $$('.st', track);
-const packet = $('.pipe-packet');
+const stationsEl = $$('.pipe-track .st');
+const steps = $$('.pipe-lamps button');
 const outro = $('.pipe-outro');
 const head = $('.pipe-head');
 const viewport = $('.pipe-viewport');
@@ -27,15 +26,25 @@ const pools = $$('.pool');
 const floor = $('.floor');
 
 /* ───────── page geometry, cached: the loop reads scrollY only ───────── */
-let G = { heroTop: 0, heroH: 1, pipeTop: 0, pipeH: 1, vh: 1, cardW: 300, rows: [] };
+let G = { heroTop: 0, heroH: 1, pipeTop: 0, pipeH: 1, vh: 1, rows: [] };
 function measure() {
   const y = scrollY, hr = hero.getBoundingClientRect(), pr = pipeline.getBoundingClientRect();
-  G = { heroTop: hr.top + y, heroH: Math.max(1, hr.height), pipeTop: pr.top + y, pipeH: pr.height, vh: innerHeight, cardW: stationsEl[0].getBoundingClientRect().width, rows: [] };
+  G = { heroTop: hr.top + y, heroH: Math.max(1, hr.height), pipeTop: pr.top + y, pipeH: pr.height, vh: innerHeight, rows: [] };
   // phones: where each station row starts, and where the outro starts (the end of station 10)
   if (phone) G.rows = [...stationsEl, outro].map(el => el.getBoundingClientRect().top + y);
+  document.documentElement.style.setProperty('--bar-height', $('.top').offsetHeight + 'px');
   placeBots();
   dirty = true;
 }
+
+// Кнопки и прокрутка ведут по одному маршруту. Небольшой запас оставляет лампу включённой при входе.
+function goTo(i) {
+  const top = i < 0 ? 0 : G.pipeTop + (G.pipeH - G.vh) * (i + (i === N ? .5 : .05)) / (N + 1);
+  window.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' });
+}
+$('.step-back').onclick = () => goTo(D.active - 1);
+$('.step-next').onclick = () => goTo(D.active + 1);
+steps.forEach((button, i) => { button.onclick = () => goTo(i); });
 
 /* ───────── the light model: a pure function of scroll ─────────
    Every station is lit when you arrive and goes dark while you watch it:
@@ -45,8 +54,8 @@ function model() {
   const y = scrollY;
   M.enter = clamp((y - G.heroTop) / G.heroH);
   if (phone) {
-    // a station goes dark while its row crosses a line 60 % down the screen
-    const probe = y + G.vh * 0.6, R = G.rows;
+    // a station goes dark while its row crosses a line 68 % down the screen
+    const probe = y + G.vh * 0.68, R = G.rows;
     let u = 0;
     if (probe >= R[N]) u = N + clamp((probe - R[N]) / (G.vh * 0.5));
     else for (let i = N - 1; i >= 0; i--) if (probe >= R[i]) { u = i + clamp((probe - R[i]) / Math.max(1, R[i + 1] - R[i])); break; }
@@ -57,7 +66,7 @@ function model() {
   }
   let sum = 0;
   for (let i = 0; i < N; i++) { M.pools[i] = 1 - smoothstep(i + 0.15, i + 1.05, M.u); sum += M.pools[i]; }
-  M.L = (1 - 0.1 * M.enter) * sum / N;
+  M.L = sum / N;
   M.i = Math.min(N - 1, Math.floor(M.u));
   M.move = M.u >= N ? 1 : smoothstep(0.62, 1, M.u - M.i);
   M.s = Math.min(N - 1, M.i + (M.i < N - 1 ? M.move : 0));
@@ -69,24 +78,20 @@ function model() {
 /* eased light state: wheel steps and jumps never pop */
 const S = { L: 1, pools: new Float32Array(N).fill(1), human: 0, init: false };
 
-/* the awakening: the page opens in the dark; once the hall is ready its lamps flicker on, near to far,
-   then daylight fills it and the camera settles. E is what the eye gets: eased scroll light × the awakening. */
-const W = { at: 0, amb: 0, lamp: new Float32Array(N), done: false };
+/* Лампы включаются от ближних к дальним. Стартовый кадр остаётся дневным. */
+const W = { at: 0, amb: 1, lamp: new Float32Array(N), done: false };
 const E = { L: 0, pools: new Float32Array(N) };
 const flicker = x => x <= 0 ? 0 : x >= 0.42 ? 1 : x < 0.05 ? 1 : x < 0.12 ? 0.06 : x < 0.16 ? 0.85 : x < 0.25 ? 0.12 : x < 0.3 ? 1 : 0.62 + 0.38 * (x - 0.3) / 0.12;
 function wake(now) {
-  if (!W.at) return true;                                   // still dark: waiting for the hall
-  if (W.done) return false;
+  if (!W.at || W.done) return;
   const t = (now - W.at) / 1000;
   if (reduced || window.__drSnap) {
-    const k = window.__drSnap ? 1 : smoothstep(0, 0.6, t);
-    W.amb = k; W.lamp.fill(k); W.done = k >= 1;
-    return !W.done;
+    W.amb = 1; W.lamp.fill(1); W.done = true;
+    return;
   }
-  W.amb = smoothstep(0.9, 2.6, t);
+  W.amb = .86 + .14 * smoothstep(.25, 1.8, t);
   for (let i = 0; i < N; i++) W.lamp[i] = flicker(t - 0.2 - i * 0.1);
   W.done = t > 2.7;
-  return !W.done;
 }
 
 /* ───────── film: a vignette, plain alpha (no blend modes) ───────── */
@@ -113,50 +118,64 @@ function applyDom(m) {
     }
     const h = S.human.toFixed(2);
     if (h !== D.h) { pools[HUMAN]?.style.setProperty('--h', h); if (phone) stationsEl[HUMAN].style.setProperty('--h', h); D.h = h; }
-    const f = phone ? 1 - 0.6 * m.enter : 1;
+    const f = 1 - smoothstep(.4, 1, m.outro) * .24;
     if (floor && Math.abs(f - D.floor) > 0.004) { floor.style.opacity = f.toFixed(3); if (ACT.layer) ACT.layer.style.opacity = f.toFixed(3); D.floor = f; }
   }
-  if (!phone && (Math.abs(m.s - D.s) > 1e-4 || G.cardW !== D.w)) {
-    track.style.transform = `translate3d(${(-m.s * G.cardW).toFixed(1)}px,0,0)`;
-    D.s = m.s; D.w = G.cardW;
+  // Номер на плане связывает описание операции с её лампой. В финале виден пост инженера.
+  if (phone && ACT.on) {
+    const marker = m.outro >= .5 ? HUMAN : m.u > 0 ? Math.round(m.s) : -1;
+    if (marker !== D.marker) {
+      ACT.bots[D.marker]?.classList.remove('is-current');
+      ACT.bots[marker]?.classList.add('is-current');
+      D.marker = marker;
+    }
   }
   const active = Math.round(m.s);
   if (active !== D.active) {
     stationsEl.forEach((el, k) => { el.classList.toggle('is-active', k === active); el.classList.toggle('is-past', k < active); });
-    packet.classList.toggle('is-red', stationsEl[active].dataset.status === 'human');
+    steps.forEach((button, k) => {
+      if (k === active) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+    });
     D.active = active;
   }
-  // the page darkens with the hall: a slow fade of the ground under the text, a quick crossover of the text itself
-  const tone = phone ? smoothstep(0.6, 0.45, E.L) : smoothstep(0.74, 0.3, E.L);   // phones: no scrims under the text, so a short crossover
-  const k = phone ? (tone >= 0.5 ? 1 : 0) : smoothstep(0.4, 0.6, tone);   // phones: text flips at mid-grey (>= 4.4:1 either side), never grey on grey
-  if (Math.abs(tone - D.tone) > 0.003) {
+  // Фон темнеет непрерывно. В сумерках подписи становятся контрастнее.
+  const tone = smoothstep(.97, .075, E.L);
+  const k = tone >= .52 ? 1 : 0;
+  if (Math.abs(tone - D.tone) > 0.003 || k !== D.hero) {
     const st = pipeline.style;
-    st.setProperty('--scrim-l', (1 - tone).toFixed(3));
-    st.setProperty('--scrim-d', tone.toFixed(3));
-    const fg = mixc(INK, LUMEN, k), fg2 = mixc(INK2, STEEL, k);
+    const ground = mixc([242, 243, 244], [0, 0, 0], tone);
+    document.documentElement.style.setProperty('--ground', `rgb(${ground.join(' ')})`);
+    const dusk = 1 - smoothstep(.035, .34, Math.abs(tone - .52));
+    document.documentElement.style.setProperty('--dusk', dusk.toFixed(2));
+    const contrast = k ? [255, 255, 255] : [0, 0, 0];
+    const fg = mixc(k ? LUMEN : INK, contrast, dusk);
+    const fg2 = mixc(k ? STEEL : INK2, contrast, dusk);
     st.setProperty('--fg', `rgb(${fg.join(' ')})`);
     st.setProperty('--fg2', `rgb(${fg2.join(' ')})`);
     st.setProperty('--line', `rgb(${fg.join(' ')} / ${(0.2 - 0.06 * k).toFixed(3)})`);
     pipeline.classList.toggle('is-dark', k > 0.5);
+    if (phone) hero.classList.toggle('is-dark', k > 0.5);
     D.tone = tone;
   }
   setHeaderTone(m.gone ? 1 : k);
   setMeter(m.gone ? 0 : E.L);
-  const heroK = 1 - smoothstep(0.46, 0.56, E.L);            // white to ink as the hall lights up: a quick crossover, never grey on grey
+  const heroK = k;
   if (Math.abs(heroK - D.hero) > 0.003) { hero.style.setProperty('--hero-k', heroK.toFixed(3)); D.hero = heroK; }
   if (Math.abs(tone - D.theme) > 0.04) {
     const c = mixc([242, 243, 244], [0, 0, 0], tone);
     themeMeta.content = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
     D.theme = tone;
   }
-  const fv = tone * 0.55 + S.human * 0.45;
+  const fv = tone * 0.38 + S.human * 0.3;
   if (Math.abs(fv - D.film) > 0.004) {
     film.style.setProperty('--vig', Math.min(1, fv).toFixed(3));
     D.film = fv;
   }
   if (!phone && Math.abs(m.outro - D.outro) > 0.002) {
-    outro.style.opacity = m.outro.toFixed(3);
-    head.style.opacity = viewport.style.opacity = (1 - m.outro).toFixed(3);
+    outro.style.opacity = smoothstep(.44, 1, m.outro).toFixed(3);
+    viewport.inert = m.outro > .44;
+    head.style.opacity = viewport.style.opacity = (1 - smoothstep(0, .42, m.outro)).toFixed(3);
     D.outro = m.outro;
   }
   if (m.gone !== D.gone) {
@@ -167,8 +186,6 @@ function applyDom(m) {
   }
   if (no3d && Math.abs(E.L - D.lit) > 0.003) {
     fallback.style.setProperty('--lit', E.L.toFixed(3)); fallback.style.setProperty('--tone', tone.toFixed(3)); D.lit = E.L;
-    // phones: the ground skips mid-grey. Paper dims to light grey under dark text, then jumps to charcoal under light text and fades to black
-    if (phone) fallback.style.backgroundColor = 'rgb(' + (tone < 0.5 ? mixc([242, 243, 244], [181, 186, 191], tone * 2) : mixc([42, 45, 48], [0, 0, 0], tone * 2 - 1)).join(' ') + ')';
   }
 }
 
@@ -199,7 +216,7 @@ if (rig && rigCtl) {
    Now and then the person turns an order down: an arm goes up, a red cross, and the order goes back (amber) to an
    earlier pair of stations; those agents rework their decision and send it back, and this time it is approved. */
 const ACT = { on: false, layer: null, bots: [], beams: [], parcel: null, path: null, c: null, route: null, leg: 0, legAt: 0, since: 1, phase: '', fade: -1 };
-const MOVE = 0.6, STOP = 1.25, BOT = 0.27;                     // seconds; BOT: agent width / pool width
+const MOVE = 0.6, STOP = 1.25, BOT = 0.45;                     // seconds; BOT: agent width / pool width
 const GATE = 3;                                                // the row of stations 07 (the person) and 08
 
 /* one order's journey. Path points: 0 = entry, 1…5 = rows 0…4, 6 = exit. A leg is a move between points or a stop at a row. */
@@ -232,6 +249,8 @@ function mountActivity() {
     const el = document.createElement('span');
     el.className = k === HUMAN ? 'bot bot-h' : 'bot';
     el.style.setProperty('--k', k);
+    el.dataset.number = String(k + 1).padStart(2, '0');
+    if (k % 2) el.classList.add('right');
     el.innerHTML = k === HUMAN ? '<span class="bot-in"><i class="h-arm"></i><i class="h-head"></i><i class="h-body"></i></span>'
       : '<span class="bot-in"><i class="bot-v"><b></b><b></b></i></span>';
     layer.append(el);
@@ -249,7 +268,7 @@ function placeBots() {
   if (!c[0].w) return;                                         // not laid out yet
   c.forEach((q, k) => {
     const b = ACT.bots[k].style;
-    b.left = q.x.toFixed(1) + 'px'; b.top = q.y.toFixed(1) + 'px'; b.width = (q.w * BOT).toFixed(1) + 'px';
+    b.left = q.x.toFixed(1) + 'px'; b.top = q.y.toFixed(1) + 'px'; b.width = (q.w * (k === HUMAN ? .179 : BOT)).toFixed(1) + 'px';
     b.setProperty('--lean', (k % 2 ? -11 : 11) + 'deg');
   });
   const R = [0, 1, 2, 3, 4].map(r => ({ x: (c[2 * r].x + c[2 * r + 1].x) / 2, y: (c[2 * r].y + c[2 * r + 1].y) / 2, w: (c[2 * r].w + c[2 * r + 1].w) / 2 }));
@@ -261,7 +280,7 @@ function aimBeams(row, ks, rework) {
   if (row < 0) return;
   const P = ACT.path[row + 1];
   ks.forEach((k, j) => {
-    const q = ACT.c[k], bw = q.w * BOT, ex = q.x, ey = q.y - bw * 1.25 * 1.12 + bw * 1.25 * 0.35;   // the visor of a hovering agent
+    const q = ACT.c[k], bw = q.w * BOT, ex = q.x, ey = q.y - bw * .63;   // the visor of a hovering agent
     const dx = P.x - ex, dy = P.y - ey, beam = ACT.beams[j];
     beam.style.width = Math.hypot(dx, dy).toFixed(1) + 'px';
     beam.style.height = Math.max(1, bw * 0.07).toFixed(1) + 'px';
@@ -338,9 +357,11 @@ function loop(now) {
   let moving = Math.abs(m.L - S.L) > 1e-4;
   S.L += (m.L - S.L) * k;
   for (let j = 0; j < N; j++) S.pools[j] += (m.pools[j] - S.pools[j]) * k;
-  const human = 1 - smoothstep(0.35, 1.25, Math.abs(m.s - HUMAN));
+  const human = Math.max(m.outro, 1 - smoothstep(0.35, 1.25, Math.abs(m.s - HUMAN)));
   S.human += (human - S.human) * k;
-  const waking = wake(now);
+  // Последний кадр включения тоже должен обновить индикатор, даже если прокрутки не было.
+  const waking = !W.done;
+  wake(now);
   E.L = S.L * W.amb;
   for (let j = 0; j < N; j++) E.pools[j] = S.pools[j] * W.lamp[j];
   if (dirty || moving || waking) applyDom(m);
@@ -363,10 +384,10 @@ async function boot() {
       import('three'),
       import('./vendor/jsm/environments/RoomEnvironment.js'),
       import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
-      import('./actors.js'),
+      import('./actors.js?v=wing'),
       import('./figures.js').catch(() => null),
       import('./stands.js').catch(() => null),
-      import('./agents.js').catch(() => null),
+      import('./agents.js?v=wing'),
     ]);
     ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
   } catch (err) { console.warn('three.js failed to load', err); return fail(); }
@@ -411,10 +432,10 @@ async function boot() {
   const curve = new THREE.CatmullRomCurve3(
     [new THREE.Vector3(line[0].x - 3, 0, 4), ...line, new THREE.Vector3(line[N - 1].x + 2, 0, -N * GAP - 6)], false, 'centripetal');
   const side = i => (i % 2 ? -1 : 1);
-  const CAM = { desk: [6.1, 3.3, 7.5], mob: [4.9, 4.6, 10.2] };
+  const CAM = { desk: [6.25, 3.5, 7.7], mob: [4.9, 4.6, 10.2] };
 
   /* the floor is unlit: one shader draws its colour, every station's pool, the torch and the red pool */
-  const FLOOR_D = new THREE.Color(0x0b0c0e), FLOOR_L = new THREE.Color(0xb4babf);
+  const FLOOR_D = new THREE.Color(0x0b0c0e), FLOOR_L = new THREE.Color(0xc2c9cf);
   const fu = {
     uBase: { value: FLOOR_L.clone() },
     uPools: { value: Array.from({ length: N }, () => new THREE.Vector4(0, 0, 3, 0)) },
@@ -425,7 +446,7 @@ async function boot() {
     uFogColor: { value: new THREE.Color() },
     uFogDensity: { value: 0.012 },
   };
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.ShaderMaterial({
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), new THREE.ShaderMaterial({
     uniforms: fu,
     vertexShader: /* glsl */`
       varying vec3 vW; varying float vD;
@@ -436,7 +457,13 @@ async function boot() {
       uniform vec3 uFogColor; uniform float uFogDensity;
       varying vec3 vW; varying float vD;
       void main() {
-        vec3 c = uBase;
+        // Плиты цеха. Толщина швов зависит от размера пикселя на поверхности.
+        vec2 uv = vW.xz / 2.4;
+        vec2 edge = abs(fract(uv + .5) - .5) / max(fwidth(uv), vec2(.00001));
+        float grid = 1.0 - smoothstep(.05, .86, min(edge.x, edge.y));
+        float detail = 1.0 - smoothstep(6., 38., vD);
+        vec3 c = uBase * (1.0 - .095 * grid * detail);
+        c += vec3(.024,.026,.029) * detail * grid * (1.0 - smoothstep(.01,.18, uBase.r));
         for (int i = 0; i < ${N}; i++) {
           vec4 p = uPools[i];
           if (p.w < 0.002) continue;
@@ -552,21 +579,21 @@ async function boot() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     mobileCam = w / h < 0.8;
-    camera.fov = mobileCam ? 56 : 32;
+    camera.fov = mobileCam ? 56 : 2 * Math.atan(Math.tan(16 * Math.PI / 180) * Math.max(1, 1.55 / camera.aspect)) * 180 / Math.PI;
     camera.updateProjectionMatrix();
   }
   resize();
 
   /* camera poses */
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const POSE = { heroM: [V(-1.2, 8.5, 13.5), V(2.6, 0.4, -12)], heroD: [V(-2, 4.6, 9.5), V(0.5, 1, -7)], outM: [V(-4, 21, 16), V(3, 0, -30)], outD: [V(-13, 17, 13), V(2.5, 0, -27)] };
+  const POSE = { heroM: [V(-1.2, 8.5, 13.5), V(2.6, 0.4, -12)], heroD: [V(1.25, 5.05, 11.85), V(1.6, .78, -5.2)], outM: [V(-4, 21, 16), V(3, 0, -30)], outD: [V(-4, 6.3, -21), V(1.52, .48, -36)] };
   const stPose = [];
   const buildPoses = () => {
     stPose.length = 0;
     for (let k = 0; k < N; k++) {
       const o = mobileCam ? CAM.mob : CAM.desk, Sx = st[k].g.position, s = st[k].s;
-      const far = mobileCam && k === N - 1 ? 1.45 : 1;          // the shipping bay is wide: on phones step back so the whole truck fits
-      stPose.push([V(Sx.x - s * o[0] * far, o[1] * far, Sx.z + o[2] * far), V(Sx.x, mobileCam ? 0.35 : 0.55, Sx.z)]);
+      const far = k === N - 1 ? 1.28 : 1;          // the shipping bay is wide: on phones step back so the whole truck fits
+      stPose.push([V(Sx.x - s * o[0] * far, o[1] * far, Sx.z + o[2] * far), V(Sx.x, mobileCam ? 0.35 : 0.82, Sx.z)]);
     }
   };
   buildPoses();
@@ -575,7 +602,7 @@ async function boot() {
     const hero = mobileCam ? POSE.heroM : POSE.heroD, outp = mobileCam ? POSE.outM : POSE.outD;
     if (m.p <= 0) {
       const k = smoothstep(0, 1, m.enter); tp.copy(hero[0]).lerp(stPose[0][0], k); tl.copy(hero[1]).lerp(stPose[0][1], k);
-      const w = (1 - W.amb) * (1 - k);                       // while the hall wakes, the camera stands further back and settles in
+      const w = (1 - W.amb) * (1 - k) * 3;                       // while the hall wakes, the camera stands further back and settles in
       tp.x -= 0.6 * w; tp.y += 1.1 * w; tp.z += 2.6 * w;
       return;
     }
@@ -591,7 +618,7 @@ async function boot() {
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hit = new THREE.Vector3(0, 0, -20);
   addEventListener('pointermove', e => {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch' || M.outro < .65 || reduced) return;
     ndcT.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     lastPointer = performance.now();
   }, { passive: true });
@@ -645,19 +672,19 @@ async function boot() {
       renderer.info.reset();
       simT += reduced ? 0 : dt;
       const L = E.L, dark = 1 - L, human = S.human;
-      const overview = (m.p <= 0 && m.enter < 0.5) || m.outro > 0.5;
+      const overview = (m.p <= 0 && m.enter < 0.5) || m.u >= N - .44;
 
       /* global light */
       hemi.intensity = 0.05 + L * 0.42;
       dir.color.copy(WHITE).lerp(COLD, dark);
-      dir.intensity = L * 1.75 + dark * 0.55;
+      dir.intensity = L * 1.28 + dark * 0.48;
       scene.background.copy(BLACK).lerp(PAPER, L);
       scene.fog.color.copy(scene.background);
-      scene.fog.density = 0.0045 + dark * 0.026;
-      for (const mt of kit.envMats) mt.envMapIntensity = 0.12 + L * 0.5;
+      scene.fog.density = .011 + dark * .019;
+      for (const mt of kit.envMats) mt.envMapIntensity = 0.105 + L * 0.36;
       kit.setGlow(0.22 + 0.78 * dark);
-      kit.mats.blob.opacity = 0.3 * L + 0.06;
-      fu.uBase.value.copy(FLOOR_D).lerp(FLOOR_L, L);
+      kit.mats.blob.opacity = 0.5 * L + 0.08;
+      fu.uBase.value.copy(FLOOR_D).lerp(FLOOR_L, L * L);
       fu.uFogColor.value.copy(scene.fog.color);
       fu.uFogDensity.value = beamMat.uniforms.uFogDensity.value = scene.fog.density;
 
@@ -666,10 +693,10 @@ async function boot() {
       for (let k = 0; k < N; k++) {
         const o = st[k], pk = E.pools[k], gp = o.g.position;
         const att = k === HUMAN ? 1 : 1 - 0.7 * human;          // attention shifts to the human
-        fu.uPools.value[k].set(gp.x, gp.z, 2.9, pk * (0.1 + 0.62 * dark) * att);
+        fu.uPools.value[k].set(gp.x, gp.z, 2.9, pk * (0.23 + 0.39 * dark) * att);
         lamps.setColorAt(k, tmpC.setScalar(0.06 + 0.94 * pk * att));
-        beams.setColorAt(k, tmpC.copy(BEAM_C).multiplyScalar(pk * dark * 0.24 * att * (k === HUMAN ? 0 : 1)));
-        const vis = (overview || Math.abs(k - m.s) < 2.6) && camera.position.distanceTo(gp) > 4.2;
+        beams.setColorAt(k, tmpC.copy(BEAM_C).multiplyScalar(pk * (.004 + dark * .095) * att * (k === HUMAN ? 0 : 1)));
+        const vis = (overview || Math.abs(k - m.s) < 2.6 || (k === HUMAN && m.u > N - .5)) && camera.position.distanceTo(gp) > 4.2;
         o.g.visible = vis;
         if (vis) { ctx.focus = 1 - smoothstep(0.3, 1.2, Math.abs(m.s - k)); o.update(simT, dt, ctx); }
       }
@@ -677,7 +704,7 @@ async function boot() {
       lamps.instanceColor.needsUpdate = true;
       beams.instanceColor.needsUpdate = true;
       const hp = st[HUMAN].g.position;
-      fu.uRed.value.set(hp.x, hp.z, 2.1, (0.15 + 0.85 * human) * (0.35 + 0.65 * dark));
+      fu.uRed.value.set(hp.x, hp.z, 2.1, (0.15 + 0.85 * Math.max(human, 1 - E.pools[HUMAN])) * (0.35 + 0.65 * dark));
 
       /* the key light glides on the continuous focus: no reassignment, no pop */
       const i0 = Math.floor(m.s), i1 = Math.min(N - 1, i0 + 1), f = m.s - i0;
@@ -697,17 +724,21 @@ async function boot() {
       camera.position.copy(curPos);
       if (!reduced) camera.position.x += Math.sin(simT * 0.2) * 0.12;
       camera.lookAt(curLook);
+      // Ось камеры проходит через свободную от текста правую часть кадра.
+      const shift = mobileCam ? 0 : .192 * smoothstep(0, 1, m.enter) + (1 - smoothstep(0, 1, m.enter)) * (.206 - .143 / camera.aspect);
+      camera.projectionMatrix.elements[8] = -2 * shift;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
       /* the outro: the key becomes a torch that follows the pointer */
       if (m.outro > 0) {
-        if (performance.now() - lastPointer > 2600 && !reduced) ndcT.set(0.25 + Math.sin(simT * 0.37) * 0.45, -0.25 + Math.sin(simT * 0.53) * 0.2);
+        const torch = m.outro * (1 - smoothstep(650, 1850, performance.now() - lastPointer));
         ndc.lerp(ndcT, 0.08);
         ray.setFromCamera(ndc, camera);
         if (ray.ray.intersectPlane(floorPlane, tmpT)) hit.lerp(tmpT, 0.12);
         key.position.lerp(tmpP.set(hit.x, 3.2, hit.z), m.outro);
         key.color.copy(WARM_K);
-        key.intensity = Math.max(key.intensity * (1 - m.outro), 16 * m.outro);
-        fu.uKey.value.set(hit.x, hit.z, 3.0, 0.55 * m.outro);
+        key.intensity = Math.max(key.intensity * (1 - m.outro), 6 * torch);
+        fu.uKey.value.set(hit.x, hit.z, 2.2, .16 * torch);
       } else fu.uKey.value.w = 0;
 
       /* packets */
@@ -760,4 +791,8 @@ if (moonHost && 'IntersectionObserver' in window) {
   io.observe(moonHost);
 }
 
-if (phone) fail(); else boot();
+if (phone) fail();
+else boot().catch(err => {
+  console.warn('Трёхмерный цех недоступен, включён план', err);
+  fail();
+});

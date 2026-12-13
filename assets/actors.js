@@ -4,7 +4,7 @@
 //   ctx = { dark, L, focus (0…1: the camera is here), human (0…1: attention on the human), camera }
 // No lights live in here: the hall keeps one constant rig, so no material ever recompiles.
 
-export function createKit(THREE, { mobile = false, RoundedBox, figures = null, stands = null, agents = null } = {}) {
+export function createKit(THREE, { mobile = false, RoundedBox, figures = null, stands = null, agents } = {}) {
   const PI = Math.PI;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const smooth = x => x * x * (3 - 2 * x);
@@ -21,12 +21,65 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
   const glowTex = canvasTex(64, 64, radial([[0, 'rgba(255,255,255,1)'], [0.22, 'rgba(255,255,255,.55)'], [0.55, 'rgba(255,255,255,.12)'], [1, 'rgba(255,255,255,0)']]));
   const shadowTex = canvasTex(128, 128, radial([[0, 'rgba(0,0,0,.62)'], [0.5, 'rgba(0,0,0,.3)'], [1, 'rgba(0,0,0,0)']]));
   const fadeTex = canvasTex(4, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-  const rubleTex = canvasTex(128, 128, (c) => {
-    c.strokeStyle = '#fff'; c.lineWidth = 12; c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(46, 112); c.lineTo(46, 16); c.lineTo(74, 16);
-    c.bezierCurveTo(104, 16, 104, 70, 74, 70); c.lineTo(28, 70);
-    c.moveTo(28, 92); c.lineTo(82, 92); c.stroke();
+
+  /* tender documents, drawn once: a specification (title, text, a priced table, a signature, a blue stamp) and a drawing
+     (frame, a flange in two views, centre lines, a dimension, the title block). Bars stand for words: no language on paper. */
+  const TAU = PI * 2;
+  const docTex = (kind) => {
+    const t = canvasTex(192, 272, (c, w, h) => {
+      const bar = (x, y, bw, bh, col) => { c.fillStyle = col; c.fillRect(x, y, bw, bh); };
+      const line = (pts, col, lw, dash) => { c.strokeStyle = col; c.lineWidth = lw; c.setLineDash(dash || []); c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); c.setLineDash([]); };
+      c.fillStyle = '#fbfbfa'; c.fillRect(0, 0, w, h);
+      if (kind === 0) {
+        bar(16, 18, 18, 18, '#262b31'); bar(40, 19, 92, 8, '#262b31'); bar(40, 31, 58, 4, '#9aa2a9'); bar(148, 19, 28, 4, '#9aa2a9');
+        let y = 52; for (const ww of [160, 146, 156, 118, 152, 92]) { bar(16, y, ww, 4, '#b0b7bd'); y += 11; }
+        const ty = 124, rh = 14, R = 5;
+        bar(16, ty, 160, rh, '#dde1e5');
+        for (let r = 0; r <= R; r++) line([[16, ty + r * rh], [176, ty + r * rh]], '#c3c9ce', 1.4);
+        for (const x of [16, 78, 128, 176]) line([[x, ty], [x, ty + R * rh]], '#c3c9ce', 1.4);
+        for (let r = 1; r < R; r++) { bar(22, ty + r * rh + 5, 44 - r * 3, 3.5, '#9aa2a9'); bar(84, ty + r * rh + 5, 30, 3.5, '#9aa2a9'); bar(140, ty + r * rh + 5, 28, 3.5, '#4f5860'); }
+        bar(128, ty + R * rh + 4, 48, 6, '#262b31');
+        y = 212; for (const ww of [150, 108]) { bar(16, y, ww, 4, '#b0b7bd'); y += 11; }
+        c.strokeStyle = '#2f3b48'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(20, 254); c.bezierCurveTo(32, 236, 40, 266, 52, 248); c.bezierCurveTo(60, 238, 68, 258, 86, 244); c.stroke();
+        c.strokeStyle = 'rgba(46,82,150,.72)'; c.lineWidth = 2.6; c.beginPath(); c.arc(150, 246, 18, 0, TAU); c.stroke();
+        c.lineWidth = 1.2; c.beginPath(); c.arc(150, 246, 12, 0, TAU); c.stroke();
+      } else {
+        c.strokeStyle = '#3a4047'; c.lineWidth = 2; c.strokeRect(10, 10, w - 20, h - 20);
+        c.lineWidth = 2.4; c.beginPath(); c.arc(68, 92, 42, 0, TAU); c.stroke(); c.beginPath(); c.arc(68, 92, 16, 0, TAU); c.stroke();
+        for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4; c.beginPath(); c.arc(68 + Math.cos(a) * 30, 92 + Math.sin(a) * 30, 5, 0, TAU); c.stroke(); }
+        c.strokeRect(130, 50, 24, 84); line([[130, 78], [154, 78]], '#3a4047', 1.4); line([[130, 106], [154, 106]], '#3a4047', 1.4);
+        line([[18, 92], [176, 92]], '#6f7880', 1, [7, 3, 2, 3]); line([[68, 40], [68, 144]], '#6f7880', 1, [7, 3, 2, 3]);
+        line([[26, 156], [110, 156]], '#7b848c', 1.2); line([[26, 151], [26, 161]], '#7b848c', 1.2); line([[110, 151], [110, 161]], '#7b848c', 1.2); bar(56, 160, 24, 3.5, '#7b848c');
+        line([[166, 50], [166, 134]], '#7b848c', 1.2); bar(170, 86, 3.5, 16, '#7b848c');
+        let y = 184; for (const ww of [62, 50, 66, 40]) { bar(18, y, ww, 3.5, '#b0b7bd'); y += 10; }
+        c.strokeStyle = '#3a4047'; c.lineWidth = 1.5; c.strokeRect(86, 206, 96, 56);
+        line([[86, 224], [182, 224]], '#3a4047', 1.2); line([[86, 242], [182, 242]], '#3a4047', 1.2); line([[130, 206], [130, 262]], '#3a4047', 1.2);
+        bar(92, 212, 30, 4, '#5b646c'); bar(136, 211, 40, 7, '#262b31'); bar(92, 230, 26, 3.5, '#9aa2a9'); bar(136, 230, 30, 3.5, '#9aa2a9'); bar(92, 248, 32, 3.5, '#9aa2a9'); bar(136, 248, 22, 3.5, '#9aa2a9');
+      }
+    });
+    t.anisotropy = 4;
+    return t;
+  };
+  const docTexA = docTex(0), docTexB = docTex(1);
+  // the coin: a beaded rim and an embossed rouble on the face, a reeded edge
+  const rubPath = (c) => { c.beginPath(); c.moveTo(46, 112); c.lineTo(46, 16); c.lineTo(74, 16); c.bezierCurveTo(104, 16, 104, 70, 74, 70); c.lineTo(28, 70); c.moveTo(28, 92); c.lineTo(82, 92); };
+  const coinFaceTex = canvasTex(256, 256, (c, w) => {
+    const r = w / 2; c.translate(r, r);
+    const g = c.createRadialGradient(-34, -44, 8, 0, 0, r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.62, '#dde2e6'); g.addColorStop(1, '#a7afb6');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+    c.strokeStyle = '#8b949c'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, r - 15, 0, TAU); c.stroke();
+    c.fillStyle = '#98a1a9'; for (let k = 0; k < 60; k++) { const a = k / 60 * TAU; c.beginPath(); c.arc(Math.cos(a) * (r - 27), Math.sin(a) * (r - 27), 2.4, 0, TAU); c.fill(); }
+    const rub = (dx, dy, col) => { c.save(); c.translate(dx - 62 * 1.15, dy - 64 * 1.15); c.scale(1.15, 1.15); c.strokeStyle = col; c.lineWidth = 15; c.lineCap = 'round'; c.lineJoin = 'round'; rubPath(c); c.stroke(); c.restore(); };
+    rub(3, 4, '#7a838b'); rub(-2, -2, '#ffffff'); rub(0, 0, '#c2c8cd');
   });
+  const coinBumpTex = canvasTex(256, 256, (c, w) => {
+    const r = w / 2; c.fillStyle = '#808080'; c.fillRect(0, 0, w, w); c.translate(r, r);
+    c.strokeStyle = '#ffffff'; c.lineWidth = 14; c.beginPath(); c.arc(0, 0, r - 7, 0, TAU); c.stroke();
+    c.fillStyle = '#d8d8d8'; for (let k = 0; k < 60; k++) { const a = k / 60 * TAU; c.beginPath(); c.arc(Math.cos(a) * (r - 27), Math.sin(a) * (r - 27), 2.6, 0, TAU); c.fill(); }
+    c.translate(-62 * 1.15, -64 * 1.15); c.scale(1.15, 1.15); c.strokeStyle = '#ffffff'; c.lineWidth = 15; c.lineCap = 'round'; c.lineJoin = 'round'; rubPath(c); c.stroke();
+  });
+  const coinEdgeTex = canvasTex(64, 8, (c, w, h) => { for (let x = 0; x < w; x += 4) { c.fillStyle = '#f1f3f5'; c.fillRect(x, 0, 2, h); c.fillStyle = '#8e979f'; c.fillRect(x + 2, 0, 2, h); } });
+  coinEdgeTex.wrapS = THREE.RepeatWrapping; coinEdgeTex.repeat.set(7, 1);
 
   /* ───── materials: cheap where pixels are many, physically based only on the shells ───── */
   const basic = (hex) => new THREE.MeshBasicMaterial({ color: hex, fog: true });
@@ -48,7 +101,13 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
     line: new THREE.LineBasicMaterial({ color: 0xf4f7fa, fog: true }),
     redLine: new THREE.LineBasicMaterial({ color: 0xff2a40, fog: true }),
   };
-  const envMats = [mats.shell, mats.graphite, mats.face, mats.platinum];
+  // documents glow faintly with their own print, so they still read once the hall is dark
+  mats.docA = new THREE.MeshLambertMaterial({ map: docTexA, emissive: 0x5d646b, emissiveMap: docTexA, side: THREE.DoubleSide });
+  mats.docB = new THREE.MeshLambertMaterial({ map: docTexB, emissive: 0x5d646b, emissiveMap: docTexB, side: THREE.DoubleSide });
+  mats.coinFace = new THREE.MeshStandardMaterial({ map: coinFaceTex, bumpMap: coinBumpTex, bumpScale: 1.4, roughness: 0.24, metalness: 0.7 });
+  mats.coinEdge = new THREE.MeshStandardMaterial({ map: coinEdgeTex, roughness: 0.26, metalness: 0.75 });
+  mats.ruble = new THREE.MeshStandardMaterial({ color: 0xe61d32, roughness: 0.3, metalness: 0.2, emissive: 0x4a0410 });
+  const envMats = [mats.shell, mats.graphite, mats.face, mats.platinum, mats.coinFace, mats.coinEdge, mats.ruble];
 
   /* glows: additive sprites sharing four materials; the hall sets their strength from the darkness */
   const spriteMat = (hex) => new THREE.SpriteMaterial({ map: glowTex, color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
@@ -70,126 +129,10 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
   // camera rotation in a station's space: billboards face the visitor
   const faceCamera = (g, camera) => { g.getWorldQuaternion(qG); return qFace.copy(qG).invert().multiply(camera.quaternion); };
 
-  /* ───── the agent: a hovering teardrop, a floating head, a black glass face, two eyes, two fins.
-     It moves as one solid piece: steady hover, the head turns to the work on a damped spring,
-     the body follows a little, the fins stay close until one rises to scan. ───── */
-  const bodyGeo = (() => {
-    const geo = new THREE.SphereGeometry(0.27, 40, 28);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i);
-      const k = y < 0 ? 1 + (y / 0.27) * 0.4 : 1;
-      p.setXYZ(i, p.getX(i) * k, y * (y < 0 ? 1.6 : 1.04), p.getZ(i) * k);
-    }
-    geo.computeVertexNormals();
-    return geo;
-  })();
-  const HEAD = [1.12, 0.8, 1.02];
-  const headGeo = new THREE.SphereGeometry(0.2, 40, 28);
-  const faceGeo = new THREE.SphereGeometry(0.203, 40, 20, PI / 2 - 1.05, 2.1, PI * 0.3, PI * 0.42);
-  // eyes: flat glowing ovals painted on the black visor, halo baked into the texture (no bulbs, no sprites)
-  const eyeTex = canvasTex(128, 96, (c) => {
-    c.shadowColor = 'rgba(130,190,255,.95)'; c.shadowBlur = 22;
-    c.fillStyle = '#e9f6ff';
-    c.beginPath(); c.ellipse(64, 48, 27, 19, 0, 0, PI * 2); c.fill();
-    c.shadowBlur = 8; c.fill();
+  // Все станции используют одну модель. При недоступности WebGL зал переходит на план с тем же силуэтом.
+  const { agent, tick: agentTick, finTip, frame } = agents.createAgents(THREE, {
+    mats, envMats, glowTex, GLANCE: new THREE.Vector3(0, 3.1, 9.5), rnd, glow: () => glowK,
   });
-  const eyeMat = new THREE.MeshBasicMaterial({ map: eyeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, side: THREE.DoubleSide });
-  const eyeGeo = new THREE.PlaneGeometry(0.19, 0.1425);
-  // the body's radius at a height Y above its centre (the teardrop above), so the fins can hug it
-  const bodyR = (Y) => {
-    if (Y >= 0) { const y0 = Math.min(0.2699, Y / 1.04); return Math.sqrt(0.0729 - y0 * y0); }
-    const y0 = Math.max(-0.2699, Y / 1.6); return Math.sqrt(0.0729 - y0 * y0) * (1 + (y0 / 0.27) * 0.4);
-  };
-  // fins are curved panels shaped on the body's own surface: flush at rest, one solid piece with it
-  const FIN = 0.17;                                          // half-length; the panel spans the body's equator ±FIN
-  const finGeos = [-1, 1].map(s => {
-    const geo = new THREE.SphereGeometry(1, 20, 14);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const t = p.getX(i) * s, Y = p.getY(i) * FIN, w = p.getZ(i) * s;   // t: inner…outer, w: across (two mirrors keep the winding)
-      const r = bodyR(Y) + 0.007 + (t + 1) * 0.5 * 0.042;
-      const phi = s * PI / 2 + w * 0.36;
-      p.setXYZ(i, r * Math.sin(phi), Y, r * Math.cos(phi));
-    }
-    geo.computeVertexNormals();
-    return geo;
-  });
-  const GLANCE = new THREE.Vector3(0, 3.1, 9.5);           // roughly where the visitor's camera stands, in station space
-
-  function agentBuiltin(parent, x, z, ry = 0) {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g);
-    const sh = mesh(blobGeo, mats.blob, 0, 0.008, 0, g); sh.rotation.x = -PI / 2; sh.scale.set(0.85, 0.85, 1);
-    const hover = new THREE.Group(); g.add(hover);
-    mesh(bodyGeo, mats.shell, 0, 0.8, 0, hover);
-    const head = new THREE.Group(); head.position.y = 1.28; hover.add(head);
-    mesh(headGeo, mats.shell, 0, 0, 0, head).scale.set(...HEAD);
-    mesh(faceGeo, mats.face, 0, 0, 0, head).scale.set(...HEAD);
-    const eyes = [-1, 1].map(s => {
-      const th = PI * 0.48, ph = PI / 2 + s * 0.32, r = 0.2085;
-      const e = mesh(eyeGeo, eyeMat, -r * Math.cos(ph) * Math.sin(th) * HEAD[0], r * Math.cos(th) * HEAD[1], r * Math.sin(ph) * Math.sin(th) * HEAD[2], head);
-      // face outward along the visor's surface normal (ellipsoid normal ∝ x/a², y/b², z/c²), then tilt a touch
-      const n = new THREE.Vector3(e.position.x / (HEAD[0] * HEAD[0]), e.position.y / (HEAD[1] * HEAD[1]), e.position.z / (HEAD[2] * HEAD[2])).normalize();
-      e.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-      e.rotateZ(s * -0.1);
-      return e;
-    });
-    const fins = [-1, 1].map(s => {
-      const px = s * (bodyR(FIN) + 0.02);
-      const pivot = new THREE.Group(); pivot.position.set(px, 0.8 + FIN, 0); hover.add(pivot);   // hinged at the panel's top edge
-      mesh(finGeos[s > 0 ? 1 : 0], mats.shell, -px, -FIN, 0, pivot);
-      const tip = new THREE.Object3D(); tip.position.set(s * (bodyR(-FIN) + 0.03) - px, -2 * FIN, 0); pivot.add(tip);
-      return { pivot, tip, s };
-    });
-    return { g, hover, head, eyes, fins, sh, yaw: 0, pitch: 0, raise: 0, squint: 0, nextBlink: rnd(1, 4), blinkT: -1, glanceT: rnd(3, 8), k: Math.random() * 6 };
-  }
-
-  function tickBuiltin(a, t, dt, look, scan = 0, raise = 0) {
-    const kf = 1 - Math.exp(-dt * 5.5), ks = 1 - Math.exp(-dt * 2.2);
-    a.hover.position.y = Math.sin(t * 1.1 + a.k) * 0.01;
-    // where to look: the work, and now and then the visitor
-    let T = look;
-    a.glanceT -= dt;
-    if (a.glanceT < 0) { if (a.glanceT < -1.2) a.glanceT = rnd(6, 11); else T = GLANCE; }
-    if (window.__drGlance) T = GLANCE;                      // test hook: everyone looks at the camera
-    const dx = T.x - a.g.position.x, dz = T.z - a.g.position.z, dy = T.y - (1.28 + a.hover.position.y);
-    let yaw = Math.atan2(dx, dz) - a.g.rotation.y;
-    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-    const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
-    a.yaw = damp(a.yaw, clamp(yaw, -1.0, 1.0), kf);
-    a.pitch = damp(a.pitch, clamp(pitch, -0.45, 0.4), kf);
-    a.hover.rotation.y = damp(a.hover.rotation.y, a.yaw * 0.35, ks);
-    a.hover.rotation.x = damp(a.hover.rotation.x, scan * 0.06, ks);
-    a.head.rotation.set(a.pitch, a.yaw - a.hover.rotation.y, 0);
-    // fins: held close; the right one rises to point at the work
-    a.raise = damp(a.raise, raise, kf);
-    a.fins[0].pivot.rotation.set(-0.06 * a.raise, 0, 0);
-    a.fins[1].pivot.rotation.set(-1.4 * a.raise, -0.3 * a.raise, 0.22 * a.raise);
-    // eyes: random blinks, a squint while reading
-    a.squint = damp(a.squint, scan, kf);
-    a.nextBlink -= dt;
-    if (a.nextBlink < 0) { a.blinkT = 0; a.nextBlink = rnd(2.2, 5.8); }
-    let bl = 1;
-    if (a.blinkT >= 0) { a.blinkT += dt; const b = a.blinkT / 0.16; bl = b < 1 ? 0.1 + 0.9 * Math.abs(1 - 2 * b) : 1; if (b >= 1) a.blinkT = -1; }
-    const sy = bl * (1 - 0.42 * a.squint);
-    a.eyes[0].scale.y = a.eyes[1].scale.y = sy;
-    a.sh.scale.setScalar(0.85 - a.hover.position.y * 2);
-  }
-  // the right fin's tip, in the station's space
-  const tipBuiltin = (a, g, out) => { a.fins[1].tip.getWorldPosition(out); return g.worldToLocal(out); };
-
-  /* ───── the agent model may come from agents.js under the same contract; any failure keeps the built-in one ───── */
-  let agentMod = null, tickErr = false;
-  try { agentMod = agents?.createAgents ? agents.createAgents(THREE, { mats, envMats, glowTex, blobGeo, mobile, GLANCE, rnd, damp, clamp, smooth, glow: () => glowK }) : null; } catch (e) { console.warn('agents', e); }
-  function agent(parent, x, z, ry = 0) {
-    if (agentMod) { try { const a = agentMod.agent(parent, x, z, ry); if (a) { a.__mod = true; return a; } } catch (e) { console.warn('agents: build', e); } }
-    return agentBuiltin(parent, x, z, ry);
-  }
-  function agentTick(a, t, dt, look, scan = 0, raise = 0) {
-    if (!a.__mod) return tickBuiltin(a, t, dt, look, scan, raise);
-    try { agentMod.tick(a, t, dt, look, scan, raise); } catch (e) { if (!tickErr) { tickErr = true; console.warn('agents: tick', e); } }
-  }
-  const finTip = (a, g, out) => a.__mod ? agentMod.finTip(a, g, out) : tipBuiltin(a, g, out);
 
   /* ───── a manipulator in the same language: white links, graphite joints ───── */
   function arm(parent, x, z, s = 1) {
@@ -306,11 +249,15 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
     (g) => {
       ground(g);
       const a = agent(g, 0.15, 0.25);
-      const D = mobile ? 7 : 10;
-      const cards = new THREE.InstancedMesh(new RoundedBox(0.22, 0.3, 0.008, 2, 0.012), mats.card, D);
-      g.add(cards);
+      const D = mobile ? 8 : 10;
+      // a sheet: A-size, with a slight curl across its width
+      const pg = new THREE.PlaneGeometry(0.24, 0.34, 8, 1);
+      { const pp = pg.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i) / 0.12; pp.setZ(i, -0.02 * x * x); } pg.computeVertexNormals(); }
+      const sheets = [new THREE.InstancedMesh(pg, mats.docA, Math.ceil(D / 2)), new THREE.InstancedMesh(pg, mats.docB, Math.floor(D / 2))];
+      sheets.forEach(m => g.add(m));
+      const cards = { setMatrixAt: (k, m) => sheets[k % 2].setMatrixAt(k >> 1, m) };
       const seeds = Array.from({ length: D }, (_, k) => ({ s: new THREE.Vector3(rnd(-2.9, -2.1), rnd(1.0, 2.3), rnd(-1.3, -0.3)), bad: k % 4 === 0, r: rnd(-0.4, 0.4) }));
-      const reader = new THREE.Vector3(0.15, 1.3, 0.62), out = new THREE.Vector3(1.9, 0.4, 0.9), drop = new THREE.Vector3(-0.4, 0.01, 1.1);
+      const reader = new THREE.Vector3(0.03, .78, .85), out = new THREE.Vector3(1.9, 0.4, 0.9), drop = new THREE.Vector3(-0.4, 0.01, 1.1);
       const stand = makeStand('01', g);
       const work = { accepted: 0, rejected: 0, active: 0, dark: 0, focus: 0 }, lastF = new Float32Array(D).fill(-1);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), ctl = new THREE.Vector3(), look = new THREE.Vector3();
@@ -321,26 +268,27 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
           const f = ((t * 0.2 + k / D) % 1 + 1) % 1;
           if (lastF[k] >= 0 && f < lastF[k] - 0.5) { if (d.bad) work.rejected++; else work.accepted++; }   // a card finished: filed or dropped
           lastF[k] = f;
-          let s = 1, tilt = 0;
+          let s = 1, tilt = 0, spin = 0;
           if (f < 0.55) {
             const x = f / 0.55;
-            ctl.copy(d.s).lerp(reader, 0.5); ctl.y += 0.7;
+            ctl.copy(d.s).lerp(reader, 0.5); ctl.y += 0.36;
             bez(d.s, ctl, reader, smooth(x), v);
-            s = x < 0.85 ? 1 : 1 - (x - 0.85) * 2.2; tilt = (1 - x) * d.r;
+            s = x < 0.85 ? 1 : 1 - (x - 0.85) * 2.2; tilt = (1 - x) * d.r + Math.sin(t * 5.3 + k * 1.7) * 0.22 * (1 - x);   // a sheet flutters on the way in, steadies to be read
+            v.y += Math.sin(t * 3.1 + k) * 0.04 * (1 - x);
             if (f > best && x > 0.3) { best = f; look.copy(v); scan = smooth(clamp((x - 0.7) / 0.25)); }
           } else if (d.bad) {
             const x = (f - 0.55) / 0.45;
-            v.copy(reader).lerp(drop, smooth(x)); s = 1 - x; tilt = x * 1.2;
+            v.copy(reader).lerp(drop, smooth(x)); s = 1 - x * 0.6; tilt = x * 1.4; spin = x * x * 2.6;   // turned down: it slides off, spinning, onto the plate
           } else {
             const x = (f - 0.55) / 0.45;
-            ctl.copy(reader).lerp(out, 0.5); ctl.y += 0.45;
+            ctl.copy(reader).lerp(out, 0.5); ctl.y += 0.14;
             bez(reader, ctl, out, smooth(x), v);
             s = x < 0.15 ? 0.67 + x * 2.2 : 1 - Math.max(0, x - 0.8) * 5; tilt = x * 0.4;
           }
-          e.set(-0.25 + tilt * 0.5, d.r + f * 0.8, tilt * 0.3); q.setFromEuler(e); sc.setScalar(Math.max(0.001, s));
+          e.set(-0.25 + tilt * 0.5, d.r + f * 0.8 + spin, tilt * 0.3); q.setFromEuler(e); sc.setScalar(Math.max(0.001, s));
           m4.compose(v, q, sc); cards.setMatrixAt(k, m4);
         });
-        cards.instanceMatrix.needsUpdate = true;
+        sheets[0].instanceMatrix.needsUpdate = sheets[1].instanceMatrix.needsUpdate = true;
         if (best < 0) look.set(-1.5, 1.6, -0.6);
         agentTick(a, t, dt, look, scan, 0);
         if (stand) { work.active = scan; work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0; stand.update(t, dt, work); }
@@ -392,36 +340,59 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         ring(0.43, 0.006, mats.led, -0.35, 0.672, 0, g);
       }
       const work = { launch: 0, dark: 0, focus: 0 };
-      const NC = mobile ? 14 : 22, NR = mobile ? 9 : 15;
-      const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.026, 32), mats.platinum, NC);
+      // coins: each leaves the vault's mouth, flips through the air and lands flat on one of three stacks;
+      // near the end of the count the stacks slide away with the order and the next count begins
+      const NC = mobile ? 12 : 18, STK = 3, C = 6.4, FLY = 0.8;
+      const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.026, mobile ? 28 : 40, 1), [mats.coinEdge, mats.coinFace, mats.coinFace], NC);
       g.add(coins);
-      const cs = Array.from({ length: NC }, () => ({ v: new THREE.Vector3(rnd(-0.2, 1.0), rnd(2.4, 3.2), rnd(-0.1, 0.6)), ph: rnd(0, 2.6), sp: new THREE.Vector3(rnd(3, 8), rnd(1, 3), rnd(2, 6)) }));
-      // roubles: one instanced draw of camera-facing quads (Points would pop at the screen edge)
-      const rub = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: rubleTex, color: 0xff2a40, transparent: true, depthWrite: false, fog: true }), NR);
+      const stacks = [V3(0.34, 0, 0.6), V3(0.64, 0, 0.36), V3(0.06, 0, 0.84)];
+      const mouth = V3(-0.35, 0.6, 0);
+      const cs = Array.from({ length: NC }, (_, k) => ({ j: k % STK, l: Math.floor(k / STK), t0: 0.3 + k * (3.5 / NC), flips: 1 + (k % 2), yaw: rnd(0, PI), jx: rnd(-0.006, 0.006), jz: rnd(-0.006, 0.006), arc: rnd(0.8, 1.05) }));
+      // roubles: solid, bevelled, red; they circle above the vault and swing as they turn to the room
+      const shp = new THREE.Shape();
+      shp.moveTo(0, 0); shp.lineTo(0.16, 0); shp.lineTo(0.16, 0.2); shp.lineTo(0.5, 0.2); shp.lineTo(0.5, 0.32); shp.lineTo(0.16, 0.32); shp.lineTo(0.16, 0.46); shp.lineTo(0.38, 0.46);
+      shp.absarc(0.38, 0.73, 0.27, -PI / 2, PI / 2, false);
+      shp.lineTo(0, 1); shp.lineTo(0, 0.32); shp.lineTo(-0.12, 0.32); shp.lineTo(-0.12, 0.2); shp.lineTo(0, 0.2); shp.lineTo(0, 0);
+      const bowl = new THREE.Path(); bowl.moveTo(0.16, 0.6); bowl.lineTo(0.38, 0.6); bowl.absarc(0.38, 0.73, 0.13, -PI / 2, PI / 2, false); bowl.lineTo(0.16, 0.86); bowl.lineTo(0.16, 0.6);
+      shp.holes.push(bowl);
+      const rubGeo = new THREE.ExtrudeGeometry(shp, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.022, bevelSegments: 3, curveSegments: mobile ? 10 : 16 });
+      rubGeo.center();
+      const NR = mobile ? 3 : 5;
+      const rub = new THREE.InstancedMesh(rubGeo, mats.ruble, NR);
       rub.frustumCulled = false;
       g.add(rub);
-      const rs = Array.from({ length: NR }, () => ({ v: new THREE.Vector3(rnd(-0.4, 1.1), rnd(1.6, 2.2), rnd(-0.2, 0.7)), ph: rnd(0, 3.4) }));
-      const o = new THREE.Vector3(-0.35, 0.72, 0.0), look = new THREE.Vector3(-0.35, 1.7, 0);
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+      const o = V3(-0.35, 0.72, 0), look = V3(-0.35, 1.7, 0);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), yAx = V3(0, 1, 0);
       return (t, dt, ctx) => {
         let launch = 0;
+        const tc = ((t % C) + C) % C;
+        const away = smooth(clamp((tc - (C - 1.25)) / 0.95));
         cs.forEach((c, k) => {
-          const T = 2.6, tau = ((t + c.ph) % T + T) % T;
-          if (tau < 0.15) launch = Math.max(launch, 1 - tau / 0.15);     // a coin just left the vault
-          v.copy(o).addScaledVector(c.v, tau); v.y += -0.5 * 3.4 * tau * tau;
-          const s = v.y < 0.05 ? 0.001 : clamp((T - tau) * 3) * clamp(tau * 6);
-          e.set(c.sp.x * tau, c.sp.y * tau, c.sp.z * tau); q.setFromEuler(e); sc.setScalar(Math.max(0.001, s));
+          const S = stacks[c.j], restY = 0.013 + c.l * 0.0275, f = (tc - c.t0) / FLY;
+          let s = 1;
+          if (f < 0) { v.copy(mouth); s = 0.001; e.set(0, 0, 0); }
+          else if (f < 1) {
+            if (f < 0.12) launch = Math.max(launch, 1 - f / 0.12);   // a coin just left the vault
+            v.set(mouth.x + (S.x + c.jx - mouth.x) * f, mouth.y + (restY - mouth.y) * f + c.arc * 4 * f * (1 - f), mouth.z + (S.z + c.jz - mouth.z) * f);
+            e.set(f * TAU * c.flips, c.yaw, 0); s = clamp(f * 8);
+          } else {
+            const b = f < 1.3 ? Math.sin((f - 1) / 0.3 * PI) * 0.012 * (1.3 - f) / 0.3 : 0;   // a small bounce as it lands
+            v.set(S.x + c.jx, restY + b, S.z + c.jz); e.set(0, c.yaw, 0);
+          }
+          if (away > 0) { v.x += away * 1.5; v.y += Math.sin(away * PI) * 0.12; s *= 1 - away; }
+          q.setFromEuler(e); sc.setScalar(Math.max(0.001, s));
           m4.compose(v, q, sc); coins.setMatrixAt(k, m4);
         });
         coins.instanceMatrix.needsUpdate = true;
         const qf = faceCamera(g, ctx.camera);
-        rs.forEach((r, k) => {
-          const T = 3.4, tau = ((t + r.ph) % T + T) % T;
-          const y = o.y + 0.2 + r.v.y * tau - 0.5 * 1.2 * tau * tau;
-          v.set(o.x + r.v.x * tau + Math.sin(tau * 3 + k) * 0.07, y, o.z + r.v.z * tau);
-          sc.setScalar(y < 0.1 ? 0.001 : clamp(tau * 5) * clamp((T - tau) * 2));
-          m4.compose(v, qf, sc); rub.setMatrixAt(k, m4);
-        });
+        for (let k = 0; k < NR; k++) {
+          const a0 = t * 0.42 + k * TAU / NR;
+          v.set(o.x + Math.cos(a0) * 0.82, 1.5 + Math.sin(t * 1.3 + k * 2.1) * 0.13, o.z + Math.sin(a0) * 0.82);
+          q2.setFromAxisAngle(yAx, Math.sin(t * 0.9 + k * 1.3) * 0.75);
+          q.copy(qf).multiply(q2);
+          sc.setScalar(0.4);
+          m4.compose(v, q, sc); rub.setMatrixAt(k, m4);
+        }
         rub.instanceMatrix.needsUpdate = true;
         look.y = 1.5 + Math.sin(t * 0.9) * 0.25;
         agentTick(a, t, dt, look, 0.2, 0);
@@ -746,7 +717,5 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
     },
   ];
 
-  // once per frame, after every station has updated: lets a pooled agent model write all its transforms in one pass
-  const frame = () => { if (agentMod?.frame) { try { agentMod.frame(); } catch (e) { if (!tickErr) { tickErr = true; console.warn('agents: frame', e); } } } };
   return { mats, envMats, setGlow, frame, build: (i, g) => builders[i](g) };
 }
