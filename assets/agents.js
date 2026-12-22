@@ -4,7 +4,7 @@
 // The station group passed to agent() must already be in the scene: the pool is added to parent.parent.
 // Steady state allocates nothing per frame.
 
-import { platinaGeometry, platinaMaterials } from './platina.js?v=human';
+import { platinaGeometry, platinaMaterials } from './platina.js?v=tale';
 
 export function createAgents(THREE, kit) {
   const { envMats, GLANCE, rnd, glow } = kit;

@@ -3,7 +3,7 @@
 // a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
 // computes every light pool in one shader, instanced beams, sprite glows, one shadow map that follows
 // the visitor (a slower machine redraws it every second or fourth frame).
-import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=human';
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=tale';
 
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -11,7 +11,11 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const N = 10;
 /* phones (set in <head>, before first paint): no WebGL hall and no scroll-jack. The stations are a plain list,
    the light model reads their positions, and a CSS floor of ten light pools stands in for the hall. */
-const phone = document.documentElement.classList.contains('phone');
+const isPhone = document.documentElement.classList.contains('phone');
+/* stories (html.tale, also set in <head>): an upright phone with WebGL gets the real hall as ten close shots. A clock of its own
+   plays a station while you look and rides on when you tap, scroll or let it play; lights, words and camera all follow that clock */
+let tale = document.documentElement.classList.contains('tale');
+let phone = isPhone && !tale;
 const HUMAN = 6;                       // index of station 07, the one human decision
 const hero = $('#hero');
 const pipeline = $('#pipeline');
@@ -43,15 +47,63 @@ function goTo(i) {
   const top = i < 0 ? 0 : G.pipeTop + (G.pipeH - G.vh) * (i + (i === N ? .5 : .05)) / (N + 1);
   window.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' });
 }
-$('.step-back').onclick = () => goTo(D.active - 1);
-$('.step-next').onclick = () => goTo(D.active + 1);
+$('.step-back').onclick = () => goTo((tale ? T.at : D.active) - 1);
+$('.step-next').onclick = () => goTo((tale ? T.at : D.active) + 1);
 steps.forEach((button, i) => { button.onclick = () => goTo(i); });
 
 /* ───────── the light model: a pure function of scroll ─────────
    Every station is lit when you arrive and goes dark while you watch it:
    agents and robots took that job. At the end only the red light is left. */
 const M = { enter: 0, p: 0, u: 0, pools: new Float32Array(N), L: 1, i: 0, move: 0, s: 0, outro: 0, gone: false };
-function model() {
+/* the stories' clock. The scroll only chooses the station (T.at); T.u plays it, and the ride to the next always takes its time */
+const PACE = [.14, .11, .1, .13, .12, .13, .14, .1, .16, .14], STAY = [.6, .6, .6, .6, .6, .8, .6, .8, .6, .6];   // 08 takes its time: the cut is the point
+const T = { at: 0, u: 0, own: 0, play: false, hold: false, rest: 0, shown: '' };
+function story(dt, raw) {
+  if (window.__drSnap) { T.at = Math.min(N, Math.floor(raw + .02)); T.u = M.enter <= .6 ? 0 : raw; return T.u; }
+  const at = clamp(Math.floor(raw + .5), 0, N);
+  if (at !== T.at) { T.at = at; T.own = 0; T.rest = 0; }
+  const open = M.enter > .6, here = Math.abs(T.u - at) < 1 && T.u >= at - .02;
+  if (open && here && at < N && !T.hold) T.own = Math.min(STAY[at], T.own + dt * PACE[at]);
+  const want = !open ? 0 : at === N ? N + .5 : at + T.own, i = Math.min(N - 1, Math.floor(T.u)), leave = STAY[i];
+  if (Math.abs(want - T.u) > 2.2) { T.u = want - Math.sign(want - T.u) * 1.2; T.jump = true; }                    // a long way: join the order just before it arrives
+  const pace = T.u - i >= leave && T.u < N ? (1 - leave) / 1.15 : 1.6;
+  const before = T.u;
+  T.u += clamp((want - T.u) * 6, -2.4, pace) * dt;
+  if (T.u !== before) dirty = true;
+  if (T.play && !T.hold && open && at < N && T.own >= STAY[at] - .001 && (T.rest += dt) > .7) { T.rest = 0; goTo(at + 1); if (at === N - 1) playing(false); }
+  return T.u;
+}
+function playing(on) {
+  T.play = on; T.rest = 0;
+  const b = $('.pipe-play'); if (!b) return;
+  b.classList.toggle('is-on', on);
+  b.dataset.labelRu = on ? 'Пауза' : 'Смотреть подряд'; b.dataset.labelEn = on ? 'Pause' : 'Play through';
+  b.setAttribute('aria-label', document.documentElement.dataset.lang === 'en' ? b.dataset.labelEn : b.dataset.labelRu);
+}
+if (tale) {
+  const stage = $('.pipe-sticky');
+  $('.pipe-play').onclick = () => playing(!T.play);
+  $('.scroll-cue').addEventListener('click', e => { if (!tale) return; e.preventDefault(); goTo(0); playing(true); });
+  stage.addEventListener('click', e => { if (!tale || e.target.closest('button, a') || M.outro > .4) return; goTo(T.at + (e.clientX < innerWidth * .3 ? -1 : 1)); });
+  stage.addEventListener('pointerdown', () => { T.hold = true; });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { T.hold = false; });
+  stage.addEventListener('contextmenu', e => { if (tale) e.preventDefault(); });                                   // a long press holds the story, no menu
+  stage.addEventListener('touchmove', () => { if (T.play) playing(false); }, { passive: true });                   // a hand on the page always wins
+  stage.addEventListener('wheel', () => { if (T.play) playing(false); }, { passive: true });
+}
+/* desktop: a wheel moves the page in steps; the hall walks after it, with a soft start and stop. A long jump is not made to wait */
+const GL = { u: 0, v: 0, on: false };
+function glide(dt, raw, gone) {
+  if (!GL.on || gone || reduced || window.__drSnap) { GL.on = true; GL.u = raw; GL.v = 0; return raw; }
+  const gap = raw - GL.u, top = .75 + Math.max(0, Math.abs(gap) - .8) * 2.2;            // stations per second
+  GL.v += (clamp(gap * 3, -top, top) - GL.v) * (1 - Math.exp(-dt * 7));
+  const before = GL.u;
+  GL.u += GL.v * dt;
+  if (Math.abs(raw - GL.u) < .0004 && Math.abs(GL.v) < .002) { GL.u = raw; GL.v = 0; }
+  if (GL.u !== before) dirty = true;
+  return GL.u;
+}
+function model(dt) {
   const y = scrollY;
   M.enter = clamp((y - G.heroTop) / G.heroH);
   if (phone) {
@@ -64,6 +116,8 @@ function model() {
   } else {
     M.p = clamp((y - G.pipeTop) / Math.max(1, G.pipeH - G.vh));
     M.u = M.p * (N + 1);
+    if (tale) { M.u = story(dt, M.u); M.p = M.u / (N + 1); }
+    else { M.u = glide(dt, M.u, y > G.pipeTop + G.pipeH); M.p = M.u / (N + 1); }
   }
   let sum = 0;
   for (let i = 0; i < N; i++) { M.pools[i] = 1 - smoothstep(i + 0.15, i + 1.05, M.u); sum += M.pools[i]; }
@@ -132,6 +186,10 @@ function applyDom(m) {
     }
   }
   const active = Math.round(m.s);
+  if (tale) {
+    const q = T.at < N ? clamp((m.u - T.at) / STAY[T.at]) : 1, key = T.at + ':' + q.toFixed(2);
+    if (key !== T.shown) { T.shown = key; steps.forEach((b, k) => b.style.setProperty('--q', k < T.at ? 1 : k > T.at ? 0 : q.toFixed(3))); }
+  }
   if (active !== D.active) {
     stationsEl.forEach((el, k) => { el.classList.toggle('is-active', k === active); el.classList.toggle('is-past', k < active); });
     steps.forEach((button, k) => {
@@ -342,7 +400,14 @@ function activity(now) {
 
 /* ───────── one loop for the page and the hall ───────── */
 let dirty = true, lastY = -1, no3d = false, hall = null, last = performance.now();
-addEventListener('resize', () => { measure(); hall?.resize(); }, { passive: true });
+let wide = innerWidth;
+addEventListener('resize', () => {
+  const at = T.at, inside = tale && M.enter > .6 && !M.gone;
+  measure(); hall?.resize();
+  if (inside && innerWidth !== wide) { window.scrollTo({ top: G.pipeTop + (G.pipeH - G.vh) * (at + (at === N ? .5 : .05)) / (N + 1), behavior: 'instant' }); lastY = -1; }   // a turned phone stays at its station
+  wide = innerWidth;
+}, { passive: true });
+if (tale) new ResizeObserver(() => hall?.resize()).observe(canvas);
 document.fonts?.ready?.then(measure);
 new ResizeObserver(() => measure()).observe(document.body);
 
@@ -351,7 +416,7 @@ function loop(now) {
   const dtMs = now - last; last = now;
   const dt = Math.min(0.05, Math.max(0, dtMs / 1000)) || 0;
   if (scrollY !== lastY) { lastY = scrollY; dirty = true; }
-  const m = model();
+  const m = model(dt);
   const snap = !S.init || reduced || window.__drSnap;
   const k = snap ? 1 : 1 - Math.exp(-dt * 4);
   S.init = true;
@@ -385,11 +450,11 @@ async function boot() {
       import('three'),
       import('./vendor/jsm/environments/RoomEnvironment.js'),
       import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
-      import('./actors.js?v=human'),
-      import('./figures.js?v=human').catch(() => null),
-      import('./stands.js?v=human').catch(() => null),
-      import('./agents.js?v=human'),
-      import('./order.js?v=human'),
+      import('./actors.js?v=tale'),
+      import('./figures.js?v=tale').catch(() => null),
+      import('./stands.js?v=tale').catch(() => null),
+      import('./agents.js?v=tale'),
+      import('./order.js?v=tale'),
     ]);
     ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
   } catch (err) { console.warn('three.js failed to load', err); return fail(); }
@@ -595,7 +660,7 @@ async function boot() {
   const dirV = new THREE.Vector3(), focusP = new THREE.Vector3(), tmpC = new THREE.Color();
 
   function resize() {
-    const w = innerWidth, h = innerHeight;
+    const w = tale ? canvas.clientWidth : innerWidth, h = tale ? canvas.clientHeight : innerHeight;   // stories: the tall viewport, so a browser bar sliding away changes nothing
     dpr = pickDpr();
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
@@ -627,7 +692,37 @@ async function boot() {
     aim.copy(AIM[k] || tl); if (AIM[k]) aim.applyMatrix4(st[k].g.matrixWorld);
     tl.lerp(aim, amount); tp.lerp(aim, PUSH[k] * amount);
   }
+  /* stories: one shot per station (where the camera stands, what it looks at; the station's own metres), near and low. While the
+     station works the camera creeps in; on the ride it rises, keeps its eye on the order and comes down at the next station */
+  const SHOT = [
+    [[1.5, 1.5, 7.3], [.72, 1.2, .3]], [[-1.5, 1.2, 5.6], [.62, 1.08, 0]], [[1.5, 1.3, 6.9], [.42, 1.1, .1]], [[2.0, 1.0, 3.7], [.45, .95, .05]], [[-1.3, 1.45, 3.9], [.3, .85, 0]],
+    [[2.6, 1.6, 7.4], [.5, .9, .4]], [[-1.2, 1.15, 4.9], [.56, 1.06, .1]], [[.1, 1.35, 3.2], [.78, .88, 0]], [[-2.6, 1.7, 5.9], [-.35, .8, 0]], [[3.0, 1.15, 6.2], [.4, .85, 0]]];
+  const WIDE = { 7: [[-.9, 1.8, 7.2], [-.35, .9, .1]], 9: [[2.2, 2.0, 16], [-.6, 1.0, 0]] };       // 08 begins with the arm, then goes to the window; at 10 it steps back and the truck leaves
+  const sp = new THREE.Vector3(), sl = new THREE.Vector3(), sp1 = new THREE.Vector3(), sl1 = new THREE.Vector3(), up = new THREE.Vector3(), HERO_T = [V(-1.5, 7.6, 13.5), V(2.2, -1.6, -9)], OUT_T = [V(-4, 11, -19), V(1.6, -2.4, -38)];
+  function shotAt(k, q, p, l) {
+    const S0 = SHOT[k], w = k === 7 ? 1 - smoothstep(.13, .3, q) + smoothstep(.62, .78, q) : k === 9 ? smoothstep(.34, .52, q) : 0;
+    p.fromArray(S0[0]); l.fromArray(S0[1]);
+    if (w) { p.lerp(sp1.fromArray(WIDE[k][0]), w); l.lerp(sp1.fromArray(WIDE[k][1]), w); }
+    p.sub(l).multiplyScalar(1.05 - .13 * clamp(q / .8) * (1 - w)).add(l);
+    l.y -= .085 * p.distanceTo(l);                               // the subject stands above the words
+    p.applyMatrix4(st[k].g.matrixWorld); l.applyMatrix4(st[k].g.matrixWorld);
+  }
+  let taleFov = 46;
+  function taleCamera(m) {
+    const k = Math.min(N - 1, Math.floor(m.u)), q = m.u - k, from = k === N - 1 ? .62 : STAY[k], r = smoothstep(from, 1, q);
+    shotAt(k, Math.min(q, from), tp, tl);
+    if (r > 0) {
+      if (k < N - 1) shotAt(k + 1, 0, sp, sl); else { sp.copy(OUT_T[0]); sl.copy(OUT_T[1]); }
+      const arch = Math.sin(r * Math.PI);
+      tp.lerp(sp, r); tl.lerp(sl, r);
+      if (k < N - 1) { tl.lerp(up.copy(journey.pos), .75 * arch); tp.y += 1.5 * arch; tp.z += 1.6 * arch; }
+    }
+    const e = 1 - smoothstep(.1, 1, m.enter);
+    if (e > 0) { const w = (1 - W.amb) * 3; tp.lerp(HERO_T[0], e); tl.lerp(HERO_T[1], e); tp.x -= .6 * w; tp.y += 1.1 * w; tp.z += 2.6 * w; }
+    taleFov = 38 + 8 * Math.max(e, k === N - 1 ? r : 0);
+  }
   function cameraTarget(m) {
+    if (tale && mobileCam) return taleCamera(m);
     const hero = mobileCam ? POSE.heroM : POSE.heroD, outp = mobileCam ? POSE.outM : POSE.outD;
     if (m.p <= 0) {
       const k = smoothstep(0, 1, m.enter); tp.copy(hero[0]).lerp(stPose[0][0], k); tl.copy(hero[1]).lerp(stPose[0][1], k);
@@ -705,8 +800,9 @@ async function boot() {
   const ctx = { dark: 0, L: 1, focus: 0, human: 0, camera, U: 0 };
   /* the order's clock follows the scroll at the pace of machinery, and works on by itself while the visitor stays:
      a click never skips the work, and a pause lets it finish. The ride (from 0.62) starts only with the scroll */
-  const O = { U: 0, at: -1, own: 0 }, PACE = [.14, .11, .1, .13, .12, .13, .14, .1, .16, .14], STAY = [.6, .6, .6, .6, .6, .8, .6, .8, .6, .6];   // 08 takes its time: the cut is the point
+  const O = { U: 0, at: -1, own: 0 };
   function orderClock(dt, m) {
+    if (tale) { if (T.jump) { T.jump = false; kit.order.jumps.n++; } O.U = Math.min(N, m.u); return O.U; }
     const i = Math.min(N - 1, Math.floor(m.u)), fr = m.u - i;
     if (i !== O.at) { O.at = i; O.own = 0; }
     if (m.enter > 0.6 && Math.abs(O.U - m.u) < 1) O.own = Math.min(STAY[i], O.own + dt * PACE[i]);
@@ -718,17 +814,20 @@ async function boot() {
     O.U += clamp((want - O.U) * 5, -2.2, 1.15) * dt;
     return O.U;
   }
-  let pendingFrames = 3;
+  let pendingFrames = 3, size = [canvas.clientWidth, canvas.clientHeight];
 
   hall = {
     pending() { return pendingFrames > 0; },
-    resize() { resize(); buildPoses(); pendingFrames = 2; lineExit(); },
+    resize() {
+      if (tale && canvas.clientWidth === size[0] && canvas.clientHeight === size[1]) return;
+      size = [canvas.clientWidth, canvas.clientHeight];
+      resize(); buildPoses(); pendingFrames = 2; lineExit(); },
     render(dt, dtMs, m) {
       if (pendingFrames > 0) pendingFrames--;
       renderer.info.reset();
       simT += reduced ? 0 : dt;
       const L = E.L, dark = 1 - L, human = S.human;
-      const overview = (m.p <= 0 && m.enter < 0.5) || m.u >= N - .44;
+      const overview = tale ? m.enter < .6 || m.u >= N - .12 : (m.p <= 0 && m.enter < 0.5) || m.u >= N - .44;
 
       /* global light */
       hemi.intensity = 0.05 + L * 0.42;
@@ -757,7 +856,7 @@ async function boot() {
         // the camera passes the lamp rings on its way out of the hall: one that is about to fill the frame is not drawn
         const lk = Math.hypot(camera.position.x - gp.x, camera.position.y - 4.7, camera.position.z - gp.z) < 3.2 ? 0.0001 : 1;
         if (lk !== o.lk) { o.lk = lk; lamps.setMatrixAt(k, tmpM.compose(tmpP.set(gp.x, 4.7, gp.z), lampQ, tmpT.setScalar(lk))); lamps.instanceMatrix.needsUpdate = true; }
-        const vis = (overview || Math.abs(k - m.s) < 2.6 || (k === HUMAN && m.u > N - .5)) && camera.position.distanceTo(gp) > 4.2;
+        const vis = (overview || Math.abs(k - m.s) < 2.6 || (k === HUMAN && m.u > N - .5)) && (camera.position.distanceTo(gp) > 4.2 || (tale && Math.abs(k - m.u) < 1.7)) && !(tale && k === 8 && m.u > 9.34 && m.u < 9.75);   // the packing line stays out of the truck's last picture
         o.g.visible = vis;
         if (vis) { ctx.focus = 1 - smoothstep(0.3, 1.2, Math.abs(m.s - k)); o.update(simT, dt, ctx); }
       }
@@ -783,10 +882,11 @@ async function boot() {
       /* camera */
       cameraTarget(m);
       if (!curInit || reduced || window.__drSnap) { curPos.copy(tp); curLook.copy(tl); curInit = true; }
-      const ck = 1 - Math.exp(-dt * 5);
+      const ck = 1 - Math.exp(-dt * (tale ? 8 : 3.4));
+      if (tale && mobileCam && Math.abs(camera.fov - taleFov) > .01) { camera.fov = taleFov; camera.updateProjectionMatrix(); }
       curPos.lerp(tp, ck); curLook.lerp(tl, ck);
       camera.position.copy(curPos);
-      if (!reduced) camera.position.x += Math.sin(simT * 0.2) * 0.12;
+      if (!reduced) camera.position.x += Math.sin(simT * 0.2) * (tale ? .035 : 0.12);
       camera.lookAt(curLook);
       // Ось камеры проходит через свободную от текста правую часть кадра.
       const shift = mobileCam ? 0 : .192 * smoothstep(0, 1, m.enter) + (1 - smoothstep(0, 1, m.enter)) * (.206 - .143 / camera.aspect);
@@ -840,14 +940,20 @@ async function boot() {
   W.at = performance.now();                                   // the hall is ready: wake it
 }
 
-function fail() { no3d = true; document.documentElement.classList.add('no-webgl'); dirty = true; W.at = performance.now(); mountActivity(); }
+function fail() {
+  if (tale) {                                                 // no hall after all: the plan and the list take over
+    tale = false; phone = true; document.documentElement.classList.remove('tale');
+    for (const el of [outro, viewport, head]) el.style.opacity = '';
+    viewport.inert = false; measure();
+  }
+  no3d = true; document.documentElement.classList.add('no-webgl'); dirty = true; W.at = performance.now(); mountActivity(); }
 
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
-if (!phone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
+if (!isPhone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
 /* the hall's line goes on through the page */
-import('./line.js?v=human').then(m => m.mountLine()).catch(e => console.warn('line', e));
+import('./line.js?v=tale').then(m => m.mountLine()).catch(e => console.warn('line', e));
 /* the hall multiplied: the picture of what all this is for */
-import('./halls.js?v=human').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
+import('./halls.js?v=tale').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
 /* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
 import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
 const moonHost = $('.moon-host');
