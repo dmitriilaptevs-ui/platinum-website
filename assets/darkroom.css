@@ -154,6 +154,8 @@ html:not(.js) .pipe-track { display: grid; grid-template-columns: repeat(auto-fi
 .st { display: grid; align-content: start; gap: 14px; padding-top: clamp(14px, 2.6vh, 32px); border-top: 1px solid var(--line); }
 .st-n { font-size: .94rem; font-weight: 560; font-variant-numeric: tabular-nums; }
 .st-n span { color: var(--fg2); opacity: .8; font-weight: 400; }
+.st-n .st-is { margin-left: 1.1em; padding-left: 1.1em; border-left: 1px solid var(--line, currentColor); }
+.st-n .st-is span { opacity: 1; }
 .st h3 { font-family: var(--display); font-weight: 640; font-size: clamp(1.75rem, 3.85vw, 4.6rem); line-height: 1.05; letter-spacing: -.035em; }
 .st p { max-width: 36ch; color: var(--fg); font-size: clamp(1rem, 1.32vw, 1.28rem); line-height: 1.5; }
 .st .st-who { display: inline-flex; align-items: center; gap: 9px; color: var(--fg2); font-size: .88rem; }
@@ -631,3 +633,7 @@ html:not(.js) .pipe-outro { position: static; opacity: 1; padding: 60px var(--gu
 .parcel.is-rework { --c: var(--amber); background: var(--amber); box-shadow: 0 0 16px 4px rgb(242 169 59 / .6); }
 .bot.rework .bot-v b { background: #ffe1ad; box-shadow: 0 0 4px 1px rgb(242 169 59 / .95); }
 .beam.rework { background: linear-gradient(90deg, var(--amber), var(--amber) 60%, transparent); }
+
+/* the halls: a band of its own between the outlook's headline and its steps */
+.halls { display: block; width: calc(100% + 2 * var(--gutter)); height: clamp(300px, 56vh, 620px); margin: clamp(20px, 4vh, 56px) calc(-1 * var(--gutter)) 0; pointer-events: none; -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.phone .halls { height: 300px; }

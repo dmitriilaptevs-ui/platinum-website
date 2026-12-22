@@ -325,7 +325,7 @@ export function createStands(THREE, kit) {
     face.rev([[0, -0.08], [0.011, -0.08], [0.011, 0.08], [0, 0.08]], 12, CX, 0.59, 0.585, 0, 0, PI / 2);   // and its handle
     face.box(0.8, 0.075, 0.01, 0.012, CX, STRIP_Y, FRONT + 0.002);
 
-    metal.box(1.0, 0.36, 0.7, 0.012, CX, 0.7, 0);                               // the stock: its top at 0.88, 4 mm under the toolpath line
+    for (const x of [-0.3, 0.3]) { metal.box(0.07, 0.11, 0.3, 0.008, CX + x, 0.575, 0); for (const z of [-0.1, 0.1]) metal.box(0.07, 0.1, 0.05, 0.008, CX + x, 0.655, z, z * 6); }   // two cradles: the billet's envelope lies on them
     for (const x of [-0.35, 0.95]) metal.box(0.04, 0.03, 1.0, 0.006, x, BODY_TOP + 0.015, 0);   // the rails
 
     // the portal and the carriage: the only parts that move, kept at the end of the buffer
@@ -629,18 +629,23 @@ export function createStands(THREE, kit) {
     const root = new THREE.Group();
     const shell = collector(), face = collector();
     const X0 = -0.075, X1 = 1.675, Z0 = -0.975, Z1 = 0.275, Y0 = 0.06, Y1 = 1.44, MX = 0.8, MZ = -0.35;   // the enclosure's footprint, unchanged
-    const HY = 0.85, HZ = 0.0, HH = 0.22, PK = 0.48;                               // the hatch: 0.44 × 0.44, its pocket reaching x 0.48. Centred on z 0, not 0.05:
+    const HY = 0.85, HZ = 0.0, HH = 0.22;                               // the hatch: 0.44 × 0.44, its pocket reaching x 0.48. Centred on z 0, not 0.05:
                                                                                    // at 0.05 the opening's front edge would sit 5 mm from the machine's front face
     face.box(1.65, 0.06, 1.15, 0.01, MX, 0.03, MZ);                                // plinth, set back
     // the body round the pocket, as boxes that overlap one another, so no seam shows where they meet
     const bx = (x0, x1, y0, y1, z0, z1) => shell.box(x1 - x0, y1 - y0, z1 - z0, 0.02, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     // the front is one slab across the whole width, so no two faces share the front plane (where two boxes' bevels met
     // there, a hairline of the one showed through the window); the right block stops short inside it and 3 mm in from the side
-    bx(PK, X1 - 0.003, Y0, Y1, Z0, HZ + HH + 0.02);                                // the right block: its left face is the pocket's back wall
-    bx(X0, 0.62, Y0, HY - HH, Z0, Z1);                                             // below the hatch
-    bx(X0, 0.62, HY + HH, Y1, Z0, Z1);                                             // above it
-    bx(X0, 0.62, Y0, Y1, Z0, HZ - HH);                                             // behind it
-    bx(X0, X1, Y0, Y1, HZ + HH, Z1);                                               // in front of it, and the whole front
+    // a hollow machine: the visitor looks through the window at the billet turning in the chuck
+    bx(X0, X1, Y0, Y1, Z0, -0.44);                                                 // the back
+    bx(X0, X1, Y0, 0.62, Z0, Z1 - 0.004);                                          // the bed
+    bx(X0, X1, 1.34, Y1, Z0, Z1 - 0.004);                                          // the roof
+    bx(1.5, X1 - 0.003, Y0, Y1, Z0, Z1 - 0.004);                                   // the right wall
+    bx(X0, 0.04, HY + HH, Y1 - 0.002, Z0, Z1 - 0.004);                             // the left wall, round the hatch
+    bx(X0, 0.04, Y0, Y1 - 0.002, Z0, HZ - HH);
+    bx(X0, 0.04, Y0, Y1 - 0.002, HZ + HH, Z1 - 0.004);
+    bx(X0, X1, Y0, 0.7, 0.225, Z1); bx(X0, X1, 1.3, Y1, 0.225, Z1);                 // the front, round the window
+    bx(X0, 0.25, 0.66, 1.34, 0.225, Z1); bx(1.35, X1, 0.66, 1.34, 0.225, Z1);
     shell.box(1.67, 0.06, 1.17, 0.015, MX, 1.47, MZ);                              // a step on top
     shell.box(0.07, 0.12, 0.52, 0.02, X0 + 0.035, 1.5, HZ);                        // a hood on the roof's left edge: the open door's top ends in it, so nothing stands in front of the face
     face.box(0.9, 0.06, 0.07, 0.012, MX, 1.53, 0.17);                              // the status bar, set back from the front
@@ -651,15 +656,10 @@ export function createStands(THREE, kit) {
     face.box(0.06, 0.6, 0.012, 0.008, MX + 0.58, 1.0, 0.281);
     face.box(1.1, 0.04, 0.008, 0.006, MX, 0.45, 0.2775);                           // a dark inlay low on the front
     for (let i = 0; i < 5; i++) face.box(0.022, 0.5, 0.008, 0.006, 1.678, 0.75, MZ + (i - 2) * 0.14);   // vents on the right side
-    // the pocket: dark glass lining from 3.5 cm inside the opening, a chuck round the blank's far end, the spindle behind it
-    const lin = (x0, x1, y0, y1, z0, z1) => face.box(x1 - x0, y1 - y0, z1 - z0, 0.002, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    lin(-0.04, PK - 0.002, HY - HH + 0.002, HY - HH + 0.006, HZ - HH + 0.002, HZ + HH - 0.002);       // floor
-    lin(-0.04, PK - 0.002, HY + HH - 0.006, HY + HH - 0.002, HZ - HH + 0.002, HZ + HH - 0.002);       // ceiling
-    lin(-0.04, PK - 0.002, HY - HH + 0.002, HY + HH - 0.002, HZ - HH + 0.002, HZ - HH + 0.006);       // behind
-    lin(-0.04, PK - 0.002, HY - HH + 0.002, HY + HH - 0.002, HZ + HH - 0.006, HZ + HH - 0.002);       // in front
-    lin(PK - 0.006, PK - 0.002, HY - HH + 0.002, HY + HH - 0.002, HZ - HH + 0.002, HZ + HH - 0.002);  // back wall
-    face.rev([[0.15, -0.04], [0.15, 0.04], [0.1, 0.04], [0.1, -0.04], [0.15, -0.04]], 32, 0.28, HY, 0.05, 0, 0, -PI / 2);   // the chuck: a ring the blank's far end passes through
-    face.rev([[0, 0], [0.12, 0], [0.12, PK - 0.34 - 0.002], [0, PK - 0.34 - 0.002]], 32, 0.34, HY, 0.05, 0, 0, -PI / 2);           // the spindle it ends against
+    // the chamber's lining: dark, so the metal is the brightest thing in it
+    face.box(1.46, 0.72, 0.008, 0.002, 0.77, 0.98, -0.434); face.box(1.46, 0.008, 0.66, 0.002, 0.77, 0.625, -0.105); face.box(1.46, 0.008, 0.66, 0.002, 0.77, 1.335, -0.105);
+    face.box(0.008, 0.72, 0.66, 0.002, 1.495, 0.98, -0.105);
+    for (const y of [0.72, 0.8]) face.box(1.3, 0.02, 0.03, 0.004, 0.82, y - 0.07, -0.3);   // the slideways
     // the tray: x −1.855…−1.385, z 0.315…0.785 (0.47 square, so its corner stays 0.16 from the arm's base flange), hollow; its top
     // at exactly 0.5 with a round opening
     const TX = -1.62, TZ = 0.55;
@@ -683,7 +683,7 @@ export function createStands(THREE, kit) {
     const spos = sg.attributes.position, SP = spos.array, SB = new Float32Array(SP);
 
     const DIM = new THREE.Color(0x5a4a3c), WARM = new THREE.Color(0xffe4c8);
-    const winMat = new THREE.MeshBasicMaterial({ color: 0x5a4a3c, fog: true }), wc = winMat.color;
+    const winMat = new THREE.MeshBasicMaterial({ color: 0x5a4a3c, fog: true, transparent: true, opacity: 0.1, depthWrite: false }), wc = winMat.color;
     const win = new THREE.Mesh(new RoundedBox(1.104, 0.604, 0.01, 1, 0.004), winMat);   // 2 mm bigger than the opening: its edge tucks under the bezel
     win.position.set(MX, 1.0, 0.2785); win.matrixAutoUpdate = false; win.updateMatrix(); root.add(win);
 
@@ -719,7 +719,7 @@ export function createStands(THREE, kit) {
         if (!show) return;
         const det = FR[1], dk = FR[3];
         // the bar follows the cycle (0…6 s)
-        const lit = ((work.u || 0) / 6) * NB;
+        const lit = ((work.u || 0) / (work.period || 6)) * NB;
         for (let i = 0; i < NB; i++) sp.t[i] = lit > i + 0.02 ? 1 : 0;
         sp.run(); row();
         T[GLOW] = (0.1 + 0.15 * w + 0.5 * dk) * det;

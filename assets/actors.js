@@ -4,7 +4,7 @@
 //   ctx = { dark, L, focus (0…1: the camera is here), human (0…1: attention on the human), camera }
 // No lights live in here: the hall keeps one constant rig, so no material ever recompiles.
 
-export function createKit(THREE, { mobile = false, RoundedBox, figures = null, stands = null, agents } = {}) {
+export function createKit(THREE, { mobile = false, RoundedBox, figures = null, stands = null, agents, orders } = {}) {
   const PI = Math.PI;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const smooth = x => x * x * (3 - 2 * x);
@@ -111,6 +111,9 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
 
   /* glows: additive sprites sharing four materials; the hall sets their strength from the darkness */
   const spriteMat = (hex) => new THREE.SpriteMaterial({ map: glowTex, color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+  // the part every station works on, and the clock that ties a station's work to the order's progress
+  const order = orders.createOrderKit(THREE, { mats, envMats, RoundedBox, mobile });
+  const progress = (ctx, k) => (ctx && ctx.U !== undefined ? ctx.U - k : -9);
   const glow = { white: spriteMat(0xbfdcff), warm: spriteMat(0xffc78a), amber: spriteMat(0xf2a93b), red: spriteMat(0xff2a40) };
   const glowBase = { white: 0.8, warm: 0.85, amber: 0.75, red: 0.9 };
   let glowK = 1;
@@ -407,39 +410,35 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       const stand = makeStand('04', g);
       if (!stand) rbox(1.0, 0.56, 0.74, 0.06, mats.satin, 0.5, 0.28, 0.05, g);
       const work = { k: 0, active: 0, dark: 0, focus: 0, cyc: 0, spin: 0 };
-      const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-      const partMat = mats.shell.clone(); partMat.clippingPlanes = [plane]; partMat.side = THREE.DoubleSide;
-      envMats.push(partMat);
-      const prof = [[0.12, -0.32], [0.46, -0.32], [0.46, -0.2], [0.22, -0.2], [0.22, 0.22], [0.29, 0.22], [0.29, 0.32], [0.12, 0.32]].map(([x, y]) => new THREE.Vector2(x, y));
-      const part = mesh(new THREE.LatheGeometry(prof, 56), partMat, 0.5, 0.92, 0.05, g);
-      const scan = ring(0.56, 0.008, mats.led, 0.5, 0.6, 0.05, g);
+      // the customer's part itself, standing on its pin: it grows out of the drawing that lies on the table
+      const S4 = 0.9, part = order.model(); part.g.position.set(0.5, 0.612 + order.HALF * S4, 0.05); part.g.rotation.z = PI / 2; part.g.scale.setScalar(S4); g.add(part.g);
+      const clk = order.clock(6.5, q => smooth(clamp(q / 0.52)) * 4.4);
+      const scan = ring(0.3, 0.006, mats.led, 0.5, 0.6, 0.05, g);
       const beamGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
       const beam = new THREE.Line(beamGeo, mats.line); g.add(beam);
       const spot = halo(g, glow.white, 0.42, 0, 0, 0);
-      const wp = new THREE.Vector3(), tip = new THREE.Vector3(), look = new THREE.Vector3();
+      const tip = new THREE.Vector3(), look = new THREE.Vector3();
       return (t, dt, ctx) => {
-        const cyc = ((t % 6.5) + 6.5) % 6.5 / 6.5;
+        const q = progress(ctx, 3), cyc = clk.tick(dt, q).u / 6.5;
         const rise = smooth(clamp(cyc / 0.6));
-        const yLocal = 0.58 + rise * 0.7;
-        const fade = cyc > 0.9 ? smooth((cyc - 0.9) / 0.1) : 0;
-        g.updateWorldMatrix(true, false);
-        wp.set(0, yLocal - fade * 0.7, 0).applyMatrix4(g.matrixWorld);
-        plane.constant = wp.y;
-        part.rotation.y = t * 0.3;
-        const scanning = cyc < 0.62;
-        scan.position.y = yLocal; scan.visible = scanning; scan.scale.setScalar(1 - 0.15 * Math.sin(rise * PI));
+        const fade = cyc > 0.9 ? smooth((cyc - 0.9) / 0.1) : 0, yLocal = 0.612 + rise * 2 * order.HALF * S4;
+        part.detail(ctx && ctx.focus > 0.02);
+        part.u.uGrow.value = rise * (1 - fade); part.g.visible = rise > 0.002 && !(q > 0.62 && q < 1.05);
+        part.mesh.rotation.x = t * 0.3;
+        const scanning = cyc > 0.004 && cyc < 0.62;
+        scan.position.y = yLocal; scan.visible = scanning; scan.scale.setScalar(0.72 + 0.28 * smooth(rise));
         look.set(0.5, scanning ? yLocal : 0.9, 0.05);
         agentTick(a, t, dt, look, scanning ? 1 : 0, scanning ? 1 : 0);
         beam.visible = spot.visible = scanning && a.raise > 0.6;
         if (stand) {
-          work.k = rise; work.active = scanning ? 1 : 0; work.cyc = cyc; work.spin = part.rotation.y;
+          work.k = rise; work.active = scanning ? 1 : 0; work.cyc = cyc; work.spin = part.mesh.rotation.x;
           work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0;
           stand.update(t, dt, work);
         }
         if (beam.visible) {
           const ang = t * 2.4;
           finTip(a, g, tip);
-          const hx = 0.5 + Math.cos(ang) * 0.5, hz = 0.05 + Math.sin(ang) * 0.5;
+          const rr = order.radiusAt((rise * 2 - 1) * order.HALF) * S4, hx = 0.5 + Math.cos(ang) * rr, hz = 0.05 + Math.sin(ang) * rr;
           beamGeo.attributes.position.setXYZ(0, tip.x, tip.y, tip.z);
           beamGeo.attributes.position.setXYZ(1, hx, yLocal, hz);
           beamGeo.attributes.position.needsUpdate = true;
@@ -455,37 +454,33 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       const stand = makeStand('05', g);
       if (!stand) { rbox(1.3, 0.62, 0.95, 0.08, mats.satin, 0.3, 0.31, 0, g); rbox(1.0, 0.26, 0.7, 0.04, mats.platinum, 0.3, 0.75, 0, g); }
       const work = { k: 0, active: 1, dark: 0, focus: 0, x: 0.3, z: 0 };
-      const pts = [];
-      let w = 0.42, d = 0.28;
-      while (w > 0.06) { pts.push(new THREE.Vector3(-w, 0, -d), new THREE.Vector3(w, 0, -d), new THREE.Vector3(w, 0, d), new THREE.Vector3(-w, 0, d)); w -= 0.06; d -= 0.06; }
-      const path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mats.line);
-      path.position.set(0.3, 0.884, 0); g.add(path);
+      // the programme runs in simulation first: inside the billet's transparent envelope the part appears behind the tool,
+      // and the tool leaves its path in the air. No metal is touched here
+      const S5 = 0.95, CX = 0.3, CY = 0.8, sim = order.model(), env = order.ghost(true);
+      for (const o of [sim, env]) { o.g.position.set(CX, CY, 0); o.g.scale.setScalar(S5); g.add(o.g); }
+      const TURNS = 30, SEG = 26, NPT = TURNS * SEG, hp = new Float32Array((NPT + 1) * 3);
+      for (let i = 0; i <= NPT; i++) { const x = (i / NPT * 2 - 1) * order.HALF, a0 = i / SEG * TAU, r = order.radiusAt(x) + 0.02; hp[i * 3] = x; hp[i * 3 + 1] = Math.cos(a0) * r; hp[i * 3 + 2] = Math.sin(a0) * r; }
+      const path = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(hp, 3)), mats.line);
+      path.frustumCulled = false; sim.g.add(path);
       const tool = new THREE.Group(); g.add(tool);
-      cyl(0.028, 0.028, 0.55, mats.graphite, 0, 0.3, 0, tool, 12);
-      mesh(new THREE.SphereGeometry(0.03, 12, 10), mats.hot, 0, 0.02, 0, tool);
-      halo(tool, glow.warm, 0.28, 0, 0.03, 0);
-      const P = pts.length, look = new THREE.Vector3();
+      cyl(0.028, 0.028, 0.5, mats.graphite, 0, 0.3, 0, tool, 16);
+      mesh(new THREE.ConeGeometry(0.028, 0.06, 16), mats.platinum, 0, 0.03, 0, tool).rotation.x = PI;
+      halo(tool, glow.white, 0.3, 0, 0.0, 0);
+      const clk = order.clock(12, q => clamp(q / 0.54) * 10.4), look = new THREE.Vector3();
       return (t, dt, ctx) => {
-        const f = (((t * 0.09) % 1) + 1) % 1;
-        const RET = 0.08;                                    // the cycle ends like a real machine: retract, rapid back, plunge
-        let tx, tz, lift = 0, k = 1;
-        if (f < 1 - RET) {
-          k = f / (1 - RET);
-          const seg = k * (P - 1), i0 = Math.min(P - 2, Math.max(0, Math.floor(seg))), fr = seg - i0;
-          path.geometry.setDrawRange(0, i0 + 2);
-          const p0 = pts[i0], p1 = pts[i0 + 1];
-          tx = p0.x + (p1.x - p0.x) * fr; tz = p0.z + (p1.z - p0.z) * fr;
-        } else {
-          const r = (f - (1 - RET)) / RET, m = smooth(clamp((r - 0.25) / 0.5)), pe = pts[P - 1], ps = pts[0];
-          lift = 0.09 * Math.min(smooth(clamp(r / 0.25)), smooth(clamp((1 - r) / 0.25)));
-          tx = pe.x + (ps.x - pe.x) * m; tz = pe.z + (ps.z - pe.z) * m;
-          path.geometry.setDrawRange(0, r < 0.5 ? P : 0);
-        }
-        tool.position.set(0.3 + tx, 0.884 + lift, tz);
+        const q = progress(ctx, 4), u = clk.tick(dt, q).u, k = clamp((u - 0.4) / 9.6), rest = smooth(clamp((u - 10.1) / 0.8));
+        const away = q > 0.62 && q < 1.05, waiting = clk.near && q < 0;
+        sim.g.visible = env.g.visible = !away && !waiting;
+        sim.detail(ctx && ctx.focus > 0.02); env.detail(ctx && ctx.focus > 0.02);
+        sim.u.uCut.value = 1; sim.u.uGrow.value = Math.max(0.001, k);
+        path.geometry.setDrawRange(0, Math.floor(k * NPT) + 1);
+        sim.mesh.rotation.x = path.rotation.x = env.mesh.rotation.x = -t * 1.1;
+        const x = (k * 2 - 1) * order.HALF;
+        tool.position.set(CX + x * S5 * (1 - rest), CY + (order.radiusAt(x) + 0.012) * S5 + 0.16 * Math.max(rest, 1 - smooth(clamp(u / 0.4))), 0);
         look.copy(tool.position);
         agentTick(a, t, dt, look, 0.6, 0);
         if (stand) {
-          work.k = k; work.x = tool.position.x; work.z = tool.position.z;
+          work.k = k; work.x = tool.position.x; work.z = 0;
           work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0;
           stand.update(t, dt, work);
         }
@@ -495,7 +490,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
     /* 06 — supply: the agent checks stock; a mobile robot brings the blank to the line */
     (g) => {
       ground(g, 4.6, 3.2);
-      const a = agent(g, -1.55, 0.8, 0.6);
+      const a = agent(g, -1.95, 0.75, 0.6);
       const stand = makeStand('06', g);
       if (!stand) {
         const rack = new THREE.Group(); rack.position.set(-0.9, 0, -0.8); g.add(rack);
@@ -518,18 +513,26 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       const lring = ring(0.067, 0.008, mats.led, 0.28, 0.34, 0, agv);
       halo(agv, glow.white, 0.3, 0.28, 0.36, 0);
       const load = cyl(0.1, 0.1, 0.56, mats.platinum, -0.1, 0.39, 0, agv, 20); load.rotation.x = PI / 2;
-      const look = new THREE.Vector3();
+      const look = new THREE.Vector3(), PARK = V3(0.95, 0, 1.0), SLOT = V3(-0.36, 1.12, -0.7);
+      // for the order the robot stops at the line, and one bar leaves the rack: the model's ghost is filled with steel
+      const bar = order.part(true); bar.u.uCut.value = 0; bar.g.scale.setScalar(0.62); g.add(bar.g);
+      let wait = 0;
       return (t, dt, ctx) => {
-        const ang = t * 0.45;
-        agv.position.set(0.35 + Math.cos(ang) * 1.25, 0, 0.55 + Math.sin(ang) * 0.55);
-        agv.rotation.y = -Math.atan2(Math.cos(ang) * 0.55, -Math.sin(ang) * 1.25);
+        const ang = t * 0.45, q = progress(ctx, 5), here = q > -1 && q < 1.05;
+        wait = damp(wait, here ? 1 : 0, 1 - Math.exp(-dt * 3)); if (q >= 0 && here) wait = Math.max(wait, clamp(0.6 + q * 4));
+        agv.position.set(0.35 + Math.cos(ang) * 1.25, 0, 0.55 + Math.sin(ang) * 0.55).lerp(PARK, wait);
+        agv.rotation.y = -Math.atan2(Math.cos(ang) * 0.55, -Math.sin(ang) * 1.25) * (1 - wait);
+        const fly = smooth(clamp((q - 0.06) / 0.28));
+        bar.g.visible = here && q > 0.02 && q < 0.34;
+        bar.g.position.copy(SLOT).lerp(v1.set(PARK.x, 0.42, PARK.z), fly); bar.g.position.z += Math.sin(fly * PI) * 0.5; bar.g.position.y += Math.sin(fly * PI) * 0.12;
+        bar.g.rotation.y = (1 - fly) * PI / 2;
         lring.scale.setScalar(1 + 0.15 * Math.sin(t * 8));
-        load.visible = Math.sin(ang) < 0.2;
-        // she watches the robot, and points when it carries the blank past her
-        look.set(agv.position.x, 0.4, agv.position.z);
-        const near = load.visible && agv.position.x < 0.4 ? 1 : 0;
+        load.visible = !here && Math.sin(ang) < 0.2;
+        // she watches the robot, and points at the bar she has chosen
+        if (bar.g.visible) look.copy(bar.g.position); else look.set(agv.position.x, 0.4, agv.position.z);
+        const near = bar.g.visible || (load.visible && agv.position.x < 0.4) ? 1 : 0;
         agentTick(a, t, dt, look, 0.2, near);
-        if (stand) { work.carry = load.visible ? 1 : 0; work.near = near; work.ang = ang; work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0; stand.update(t, dt, work); }
+        if (stand) { work.carry = here ? (q > 0.02 ? 1 : 0) : load.visible ? 1 : 0; work.near = near; work.ang = ang; work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0; stand.update(t, dt, work); }
       };
     },
 
@@ -549,15 +552,15 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         rbox(1.1, 0.6, 0.03, 0.03, winMat, 0.8, 1.0, 0.285, g);
         rbox(0.9, 0.04, 0.03, 0.015, mats.led, 0.8, 1.55, 0.285, g);
       }
-      const work = { cutting: 0, flick: 0, u: 0, door: 0, dark: 0, focus: 0 };
+      const work = { cutting: 0, flick: 0, u: 0, period: 11, door: 0, dark: 0, focus: 0 };
       const winGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffb070, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
-      const winGlow = new THREE.Sprite(winGlowMat); winGlow.position.set(0.8, 1.0, 0.45); winGlow.scale.set(2.2, 1.5, 1); g.add(winGlow);
-      const NS = mobile ? 22 : 40;
+      const winGlow = new THREE.Sprite(winGlowMat); winGlow.position.set(0.8, 1.0, 0.1); winGlow.scale.set(1.1, 0.8, 1); g.add(winGlow);
+      const NS = mobile ? 30 : 70;
       const sg = new THREE.BufferGeometry(); const sp = new Float32Array(NS * 3); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-      const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffc080, size: 0.04, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }));
+      const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffb060, size: 0.018, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }));
       sparks.frustumCulled = false;
       g.add(sparks);
-      const ss = Array.from({ length: NS }, () => ({ v: new THREE.Vector3(rnd(-1.0, 1.0), rnd(0.3, 1.6), rnd(0.4, 1.4)), ph: rnd(0, 0.8) }));
+      const ss = Array.from({ length: NS }, () => ({ v: new THREE.Vector3(rnd(-1.0, 0.5), rnd(0.2, 1.5), rnd(-0.5, 0.32)), ph: rnd(0, 0.8) }));
       // the arm faces the machine's side hatch; the feeder tray is to its left
       const a = arm(g, -1.0, -0.05, 0.95);
       const TRAY = V3(-1.62, 0.64, 0.55), LOAD = V3(0.2, 0.85, 0.05), OUTSIDE = V3(-0.32, 0.85, 0.05);
@@ -570,36 +573,61 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         { d: 0.25, mode: 'line', P: LOAD, phi: PI / 2, open: 1 },                     // 3.05 release in the chuck
         { d: 0.5, mode: 'line', P: OUTSIDE, phi: PI / 2, open: 1 },                   // 3.30 back out
         { d: 1.1, mode: 'joint', P: V3(-1.62, 1.0, 0.55), phi: PI, open: 1 },         // 3.80 back over the feeder
-        { d: 1.1, mode: 'line', P: V3(-1.62, 1.0, 0.55), phi: PI, open: 1 },          // 4.90 wait for the machine
+        { d: 6.1, mode: 'line', P: V3(-1.62, 1.0, 0.55), phi: PI, open: 1 },          // 4.90 wait for the machine
       ]);
-      const blank = cyl(0.085, 0.085, 0.28, mats.platinum, 0, 0, 0, a.held, 20);
       if (!stand) rbox(0.56, 0.5, 0.56, 0.05, mats.satin, -1.62, 0.25, 0.55, g);
-      const onTray = cyl(0.085, 0.085, 0.28, mats.platinum, TRAY.x, TRAY.y, TRAY.z, g, 20);
-      // the blank left in the chuck: level, along the arm's line into the hatch
-      const placed = cyl(0.085, 0.085, 0.28, mats.platinum, LOAD.x, LOAD.y, LOAD.z, g, 20);
-      const yawIn = Math.atan2(LOAD.x - a.root.position.x, LOAD.z - a.root.position.z);
-      placed.quaternion.setFromUnitVectors(V3(0, 1, 0), V3(Math.sin(yawIn), 0, Math.cos(yawIn)));
-      const warm = new THREE.Color(0xffe4c8), dim = new THREE.Color(0x5a4a3c);
+      // the billet is the order's own part, still uncut. It rides the gripper, then the chuck; the tool turns it into the sub
+      const S8 = 0.62, GRIP = 0.12, pc = order.part(); pc.g.scale.setScalar(S8); g.add(pc.g);
+      const upQ = new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), PI / 2), dnQ = new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), -PI / 2);
+      const inDir = V3(LOAD.x - a.root.position.x, 0, LOAD.z - a.root.position.z).normalize(), inQ = new THREE.Quaternion().setFromUnitVectors(V3(1, 0, 0), inDir), id = new THREE.Quaternion();
+      const DROP8 = LOAD.clone().addScaledVector(inDir, GRIP), WORK = V3(0.74, 0.87, 0.02), HL = order.HALF * S8;
+      const chuck = new THREE.Group(); g.add(chuck);
+      { const c1 = cyl(0.17, 0.17, 0.11, mats.graphite, 0.055, 0, 0, chuck, 40); c1.rotation.z = PI / 2; }
+      const quill = cyl(0.12, 0.12, 1, mats.platinum, 0, 0, 0, chuck, 32); quill.rotation.z = PI / 2;      // reaches from the chuck to the wall, never through it
+      const jaws = new THREE.Group(); chuck.add(jaws);
+      for (let k = 0; k < 3; k++) { const j = new THREE.Group(); j.rotation.x = k * TAU / 3; jaws.add(j); rbox(0.1, 0.05, 0.05, 0.008, mats.satin, -0.02, 0.132, 0, j); }
+      const turret = new THREE.Group(); g.add(turret);
+      rbox(0.07, 0.3, 0.07, 0.01, mats.graphite, 0, 0.21, 0, turret); rbox(0.03, 0.07, 0.03, 0.006, mats.hot, 0, 0.035, 0, turret);
+      const clk = order.clock(11, q => (q < 0.26 ? q / 0.26 * 4.4 : 4.4 + Math.min(1, (q - 0.26) / 0.3) * 5.3));
+      const warm = new THREE.Color(0xffd2a0), dim = new THREE.Color(0x8fa0b0);
+      let held = false;
       return (t, dt, ctx) => {
-        const { pose, u } = prog.at(t);
+        const q = progress(ctx, 7), u = clk.tick(dt, q).u, near = clk.near, away = q > 0.62 && q < 1.05;
+        const { pose } = prog.at(near && q < 0 ? 0 : u);
         setPose(a, pose);
-        blank.visible = u >= 0.85 && u < 3.3;
-        placed.visible = u >= 3.3 && u < 4.2;
-        // the feeder pushes the next blank up while the arm is away
-        onTray.visible = u < 0.85 || u >= 4.4;
-        onTray.position.y = TRAY.y - 0.28 * (1 - smooth(clamp((u - 4.4) / 0.6)));
-        if (u < 0.85) onTray.position.y = TRAY.y;
-        const door = smooth(clamp((u - 1.9) / 0.55)) * (1 - smooth(clamp((u - 3.8) / 0.4)));
-        const cutting = u >= 4.2 && u < 5.85;
-        const flick = cutting ? 0.85 + Math.random() * 0.15 : 0;
+        const inHand = u >= 0.85 && u < 3.3, inside = u >= 3.3;
+        const grab = smooth(clamp((u - 3.35) / 0.55)), leave = near ? 0 : smooth(clamp((u - 10.1) / 0.7));
+        if (inHand !== held) { (inHand ? a.held : g).add(pc.g); held = inHand; }
+        const cut = clamp((u - 4.5) / 5.1), cutting = u >= 4.5 && cut < 1 && !away;
+        if (inHand) { pc.g.position.set(0, GRIP, 0); pc.g.quaternion.copy(upQ); }
+        else if (inside) { pc.g.position.copy(DROP8).lerp(WORK, grab); pc.g.position.x += leave * 1.1; pc.g.quaternion.copy(inQ).slerp(id, grab); }
+        else { pc.g.position.set(TRAY.x, TRAY.y - GRIP - (near ? 0 : 0.5 * (1 - smooth(clamp(u / 0.5)))), TRAY.z); pc.g.quaternion.copy(dnQ); }
+        pc.g.visible = !away && !(near && q < 0) && leave < 0.99;
+        pc.detail(ctx.focus > 0.02);
+        pc.u.uCut.value = cut;
+        const spin = inside && grab > 0.95 && !away ? 1 : 0;
+        if (spin) pc.mesh.rotation.x -= dt * (cutting ? 17 : 2.2); else if (!inside) pc.mesh.rotation.x = 0;
+        jaws.rotation.x = pc.mesh.rotation.x;
+        // the spindle comes for the billet, then draws it to the middle of the window
+        const reach = smooth(clamp((u - 2.9) / 0.45));
+        chuck.position.set(u < 3.35 ? THREE.MathUtils.lerp(1.36, DROP8.x + HL - 0.05, reach) : inside ? pc.g.position.x + HL - 0.05 : 1.36, 0.87, 0.02);
+        if (away) chuck.position.x = 1.36;
+        chuck.position.x = Math.min(1.36, chuck.position.x);
+        { const l = Math.max(0.02, 1.49 - 0.11 - chuck.position.x); quill.scale.y = l; quill.position.x = 0.11 + l / 2; }
+        const tx = (cut / 0.9 * 2 - 1) * order.HALF, over = cut > 0.9 ? 1 : 0, busy = smooth(clamp((u - 4.2) / 0.3)) * (1 - smooth(clamp((u - 9.4) / 0.3)));
+        turret.position.set(Math.min(WORK.x + Math.min(order.HALF, tx) * S8, chuck.position.x - 0.09), WORK.y + (cut < 0.9 ? order.radiusAt(Math.min(order.HALF, tx)) : order.RAW) * S8 + 0.16 * (1 - busy) + over * 0.02, WORK.z);
+        const door = away ? 1 : smooth(clamp((u - 1.9) / 0.55)) * (1 - smooth(clamp((u - 3.8) / 0.4)));
+        const flick = cutting ? 0.8 + Math.random() * 0.2 : 0;
+        pc.u.uHot.value = flick * 1.3;
         winMat.color.copy(dim).lerp(warm, flick);
-        winGlowMat.opacity = (0.15 + 0.85 * ctx.dark) * (cutting ? 0.55 + 0.25 * flick : 0.08);
+        winGlow.position.set(turret.position.x, turret.position.y, 0.16);
+        winGlowMat.opacity = (0.25 + 0.55 * ctx.dark) * flick;
         if (stand) { work.cutting = cutting ? 1 : 0; work.flick = flick; work.u = u; work.door = door; work.dark = ctx.dark; work.focus = ctx.focus; stand.update(t, dt, work); }
         ss.forEach((sp_, k) => {
-          const tau = ((t + sp_.ph) % 0.8 + 0.8) % 0.8;
-          sp[k * 3] = 0.8 + sp_.v.x * tau * 0.6;
-          sp[k * 3 + 1] = cutting ? 0.8 + sp_.v.y * tau - 4.9 * tau * tau : -10;
-          sp[k * 3 + 2] = 0.3 + sp_.v.z * tau;
+          const tau = ((t * 1.6 + sp_.ph) % 0.5 + 0.5) % 0.5;
+          sp[k * 3] = turret.position.x + sp_.v.x * tau;
+          sp[k * 3 + 1] = cutting ? turret.position.y + sp_.v.y * tau * 0.6 - 3.4 * tau * tau : -10;
+          sp[k * 3 + 2] = WORK.z + sp_.v.z * tau;
         });
         sg.attributes.position.needsUpdate = true;
       };
@@ -637,20 +665,25 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         { d: 0.35, mode: 'line', P: ABOVE, phi: PI, open: 1 },        // 2.60 up and clear
         { d: 1.05, mode: 'joint', P: OVER, phi: PI, open: 1 },        // 2.95 back over the feeder (the belt advances meanwhile)
       ]);
-      const part = cyl(0.065, 0.065, 0.2, mats.platinum, 0, 0, 0, a.held, 16);
-      const feed = cyl(0.065, 0.065, 0.2, mats.platinum, FEED.x, FEED.y, FEED.z, g, 16);
+      // the finished part, twice: in the gripper and rising in the feeder; the box it goes into stands open until it is in
+      const S9 = 0.36, mk9 = (p, y) => { const o = order.part(true); o.g.scale.setScalar(S9); o.g.rotation.z = PI / 2; o.g.position.y = y; p.add(o.g); return o.g; };
+      const part = mk9(a.held, 0.1), feed = mk9(g, FEED.y); feed.position.set(FEED.x, FEED.y - 0.1, FEED.z); feed.rotation.z = -PI / 2;
+      const open = order.box(); g.add(open.g);
+      const inBox = mk9(open.g, 0.006); inBox.rotation.z = -PI / 2;
+      const clk = order.clock(4.0, q => clamp(q / 0.5) * 3.95);
       if (!stand) rbox(0.36, 0.5, 0.36, 0.03, mats.satin, FEED.x, 0.25, FEED.z, g);   // the feeder, when the designed stand is missing
       let lastC = -1;
       return (t, dt, ctx) => {
-        const { pose, u } = prog.at(t);
+        const q = progress(ctx, 8), { u, c, near } = clk.tick(dt, q), away = q > 0.62 && q < 1.05;
+        const { pose } = prog.at(near && q < 0 ? 0 : u);
         setPose(a, pose);
-        const c = Math.floor(t / prog.period);
         if (lastC >= 0 && c > lastC) work.packed++;
         lastC = c;
         part.visible = u >= 0.65 && u < 2.6;
         // the feeder pushes the next part up once the arm has taken the last one
         feed.visible = u < 0.65 || u >= 1.2;
-        feed.position.y = u < 0.65 ? FEED.y : FEED.y - 0.2 * (1 - smooth(clamp((u - 1.2) / 0.6)));
+        if (near && (q < 0 || u >= 0.65)) feed.visible = false;
+        feed.position.y = u < 0.65 ? FEED.y - 0.1 : FEED.y - 0.1 - 0.3 * (1 - smooth(clamp((u - 1.2) / 0.6)));
         // the belt indexes one pitch after each drop
         const m = smooth(clamp((u - 2.95) / 0.8));
         for (let j = 0; j < NB; j++) {
@@ -660,6 +693,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
           else { y = 0.69 - 0.5 * m; show = m < 0.97; }                           // the full box sinks into the outfeed
           if (slot === 0) y = 0.69 - 0.5 * (1 - smooth(clamp(u / 0.7)));         // a new empty box rises through the erector
           bp.set(x, y, -0.25);
+          if (slot === 0) { open.g.position.copy(bp); open.g.visible = y > 0.3 && !away; inBox.visible = u >= 2.6; open.close(clamp((u - 2.75) / 0.7)); show = false; }   // this one is drawn open
           boxes.setMatrixAt(j, m4.compose(bp, q0, show && y > 0.3 ? one : zero));
           bp.set(x, y + 0.02, -0.25 + 0.213);
           tags.setMatrixAt(j, m4.compose(bp, q0, show && tagged && y > 0.6 ? one : zero));
@@ -698,10 +732,13 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       truck.group.position.set(BAY + 18, 0, -0.1);
       let lastX = truck.group.position.x;
       const look = new THREE.Vector3();
-      return (t, dt) => {
-        const f = ((t / 16) % 1 + 1) % 1;
+      const clk = order.clock(16, q => (0.3 + 0.28 * clamp((q - 0.1) / 0.4)) * 16);
+      return (t, dt, ctx) => {
+        const q = progress(ctx, 9), here = q > -0.95 && q < 1.05;
+        // the truck is at the bay before the order is, and leaves once the box is aboard
+        const f = here ? (q < 0 ? 0.28 * smooth(clamp((q + 0.95) / 0.7)) : q < 0.62 ? clk.tick(dt, q).u / 16 : 0.6 + 0.4 * clamp((q - 0.62) / 0.42)) : clk.tick(dt, -9).u / 16;
         let x, load = 0;
-        if (f < 0.28) x = BAY + 18 * Math.pow(1 - f / 0.28, 2.2);              // rolls in and settles at the bay
+        if (f < 0.28) x = BAY + 18 * Math.pow(Math.max(0, 1 - f / 0.28), 2.2);              // rolls in and settles at the bay
         else if (f < 0.6) { x = BAY; load = smooth(clamp((f - 0.3) / 0.27)); }   // loading
         else { x = BAY - 30 * Math.pow((f - 0.6) / 0.4, 1.8); load = 1; }        // leaves on time, into the dark
         const dx = Math.abs(x - lastX); lastX = x;
@@ -717,5 +754,5 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
     },
   ];
 
-  return { mats, envMats, setGlow, frame, build: (i, g) => builders[i](g) };
+  return { mats, envMats, setGlow, frame, order, build: (i, g) => builders[i](g) };
 }

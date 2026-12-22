@@ -1,8 +1,9 @@
 // Platinum — the hall. Vanilla ES modules, three.js vendored locally. No network calls.
 // Rendering budget: no post-processing, native MSAA, a pixel budget instead of a fixed ratio,
 // a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
-// computes every light pool in one shader, instanced beams, sprite glows, blob shadows.
-import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=wing';
+// computes every light pool in one shader, instanced beams, sprite glows, one shadow map that follows
+// the visitor (a slower machine redraws it every second or fourth frame).
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=story';
 
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -376,18 +377,19 @@ requestAnimationFrame(loop);
 
 /* ───────── WebGL hall ───────── */
 async function boot() {
-  let THREE, RoomEnvironment, RoundedBox, createKit, figures = null, stands = null, agents = null;
+  let THREE, RoomEnvironment, RoundedBox, createKit, figures = null, stands = null, agents = null, orders = null;
   try {
     // all at once: the hall wakes sooner. figures and stands are optional, the kit falls back to plain shapes
     let env, rb, act;
-    [THREE, env, rb, act, figures, stands, agents] = await Promise.all([
+    [THREE, env, rb, act, figures, stands, agents, orders] = await Promise.all([
       import('three'),
       import('./vendor/jsm/environments/RoomEnvironment.js'),
       import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
-      import('./actors.js?v=wing'),
+      import('./actors.js?v=story'),
       import('./figures.js').catch(() => null),
-      import('./stands.js').catch(() => null),
-      import('./agents.js?v=wing'),
+      import('./stands.js?v=story').catch(() => null),
+      import('./agents.js?v=story'),
+      import('./order.js?v=story'),
     ]);
     ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
   } catch (err) { console.warn('three.js failed to load', err); return fail(); }
@@ -398,7 +400,9 @@ async function boot() {
   } catch (err) { return fail(); }
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.info.autoReset = false;
-  renderer.localClippingEnabled = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;                      // asked for frame by frame, by quality tier
 
   const mobile = matchMedia('(max-width: 640px)').matches;
   let mobileCam = innerWidth / innerHeight < 0.8;
@@ -489,7 +493,7 @@ async function boot() {
   tube.position.y = 0.02;
   scene.add(tube);
 
-  const kit = createKit(THREE, { mobile, RoundedBox, figures, stands, agents });
+  const kit = createKit(THREE, { mobile, RoundedBox, figures, stands, agents, orders });
 
   const st = [];
   for (let i = 0; i < N; i++) {
@@ -500,6 +504,9 @@ async function boot() {
     scene.add(g);
     st.push({ g, update: kit.build(i, g), s });
   }
+
+  // the order itself: it stands at a station while the work is done, then rides the line to the next one
+  const journey = orders.createJourney(THREE, { kit, order: kit.order, scene, stations: st, linePoint: (k, out) => curve.getPoint((k + 1) / (N + 1), out) });
 
   /* one ring of light over each station and its beam: instanced, so ten lamps cost two draws */
   const lamps = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.011, 6, 96), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }), N);
@@ -552,7 +559,7 @@ async function boot() {
   scene.add(lamps, beams);
 
   /* agents' packets travelling the order line; red while they pass the human */
-  const P = mobile ? 20 : 34;
+  const P = mobile ? 8 : 14;
   const packetGeo = new THREE.SphereGeometry(0.03, 8, 6); packetGeo.scale(1, 1, 3.2);
   const packets = new THREE.InstancedMesh(packetGeo, new THREE.MeshBasicMaterial({ fog: true }), P);
   const pOff = Array.from({ length: P }, (_, k) => k / P + Math.random() * 0.006);
@@ -567,6 +574,21 @@ async function boot() {
   const dir = new THREE.DirectionalLight(0xffffff, 2.4);         // the sun in the light, a cold back rim in the dark
   const key = new THREE.PointLight(0xffe2b8, 0, 11, 1.4);        // the top light: glides with your attention
   scene.add(hemi, dir, dir.target, key);
+  // one shadow map that follows the visitor's attention: things stand on the floor instead of hovering over a smudge
+  dir.castShadow = true;
+  dir.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+  dir.shadow.bias = -0.0004; dir.shadow.normalBias = 0.025; dir.shadow.radius = 5;
+  Object.assign(dir.shadow.camera, { near: 4, far: 60 });
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(80, 110), new THREE.ShadowMaterial({ color: 0x0a0e12, opacity: 0.3, depthWrite: false }));
+  shade.rotation.x = -Math.PI / 2; shade.position.set(0, 0.0055, -26); shade.receiveShadow = true;
+  scene.add(shade);
+  scene.traverse(o => {
+    if (!o.isMesh || o === shade || o === floor) return;
+    const mt = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!mt || !(mt.isMeshStandardMaterial || mt.isMeshLambertMaterial) || mt === kit.mats.road || o.geometry.type === 'PlaneGeometry' && !mt.map) return;
+    o.castShadow = true; o.receiveShadow = !mt.map;
+  });
+  let shadowSpan = 0;
   const SUN = new THREE.Vector3(-9, 16, 11).normalize(), RIM = new THREE.Vector3(6, 7, -14).normalize();
   const WHITE = new THREE.Color(0xffffff), COLD = new THREE.Color(0xdfe6ee), WARM_K = new THREE.Color(0xffe2b8), RED_K = new THREE.Color(0xff3045);
   const BEAM_C = new THREE.Color(1.0, 0.88, 0.7);
@@ -597,7 +619,14 @@ async function boot() {
     }
   };
   buildPoses();
-  const tp = new THREE.Vector3(), tl = new THREE.Vector3();
+  /* while a station works the camera leans in; at 08 it goes up to the machine's window */
+  const PUSH = [.1, .06, .08, .2, .22, .12, .1, .44, .2, 0], AIM = { 7: V(.62, .92, .2), 3: V(.3, .95, 0), 4: V(.2, .9, 0) };
+  const tp = new THREE.Vector3(), tl = new THREE.Vector3(), aim = new THREE.Vector3();
+  function lean(k, amount) {
+    if (mobileCam || amount <= 0) return;
+    aim.copy(AIM[k] || tl); if (AIM[k]) aim.applyMatrix4(st[k].g.matrixWorld);
+    tl.lerp(aim, amount); tp.lerp(aim, PUSH[k] * amount);
+  }
   function cameraTarget(m) {
     const hero = mobileCam ? POSE.heroM : POSE.heroD, outp = mobileCam ? POSE.outM : POSE.outD;
     if (m.p <= 0) {
@@ -608,7 +637,9 @@ async function boot() {
     }
     if (m.u >= N) { tp.copy(outp[0]); tl.copy(outp[1]); return; }
     const a = stPose[m.i], b = m.i < N - 1 ? stPose[m.i + 1] : outp;
-    tp.copy(a[0]).lerp(b[0], m.move); tl.copy(a[1]).lerp(b[1], m.move);
+    tp.copy(a[0]); tl.copy(a[1]);
+    lean(m.i, smoothstep(m.i === 7 ? 0.2 : 0, m.i === 7 ? 0.36 : 0.4, O.U - m.i));
+    tp.lerp(b[0], m.move); tl.lerp(b[1], m.move);
   }
 
   /* pointer → torch target (only matters once everything is dark) */
@@ -659,9 +690,25 @@ async function boot() {
     document.body.append(hud);
   }
 
+  const INK_D = new THREE.Color(0xbfe0ff), INK_L = new THREE.Color(0x2b3947);
   let curInit = false, simT = 2.3, rendered = 0;
   const curPos = new THREE.Vector3(), curLook = new THREE.Vector3();
-  const ctx = { dark: 0, L: 1, focus: 0, human: 0, camera };
+  const ctx = { dark: 0, L: 1, focus: 0, human: 0, camera, U: 0 };
+  /* the order's clock follows the scroll at the pace of machinery, and works on by itself while the visitor stays:
+     a click never skips the work, and a pause lets it finish. The ride (from 0.62) starts only with the scroll */
+  const O = { U: 0, at: -1, own: 0 }, PACE = [.14, .14, .14, .13, .12, .14, .14, .085, .16, .14];   // 08 takes its time: the cut is the point
+  function orderClock(dt, m) {
+    const i = Math.min(N - 1, Math.floor(m.u)), fr = m.u - i;
+    if (i !== O.at) { O.at = i; O.own = 0; }
+    if (m.enter > 0.6 && Math.abs(O.U - m.u) < 1) O.own = Math.min(0.6, O.own + dt * PACE[i]);
+    const want = m.enter <= 0.6 ? 0 : i + Math.max(Math.min(1, fr), Math.min(0.6, O.own));
+    if (reduced) { O.U = i + Math.max(fr, 0.56); return O.U; }
+    if (window.__drSnap) { O.U = m.enter <= 0.6 ? 0 : m.u; return O.U; }
+    const gap = want - O.U;
+    if (Math.abs(gap) > 1.6) { O.U = want - Math.sign(gap) * 1.6; kit.order.jumps.n++; }                 // a long jump joins the order just before it arrives
+    O.U += clamp((want - O.U) * 5, -2.2, 1.15) * dt;
+    return O.U;
+  }
   let pendingFrames = 3;
 
   hall = {
@@ -683,13 +730,15 @@ async function boot() {
       scene.fog.density = .011 + dark * .019;
       for (const mt of kit.envMats) mt.envMapIntensity = 0.105 + L * 0.36;
       kit.setGlow(0.22 + 0.78 * dark);
-      kit.mats.blob.opacity = 0.5 * L + 0.08;
+      kit.mats.blob.opacity = 0.2 * L + 0.08;
+      shade.material.opacity = 0.34 * L + 0.4 * dark;
       fu.uBase.value.copy(FLOOR_D).lerp(FLOOR_L, L * L);
       fu.uFogColor.value.copy(scene.fog.color);
       fu.uFogDensity.value = beamMat.uniforms.uFogDensity.value = scene.fog.density;
 
       /* per station: the pool on the floor, the ring above, the beam between them */
-      ctx.dark = dark; ctx.L = L; ctx.human = human;
+      ctx.dark = dark; ctx.L = L; ctx.human = human; ctx.U = orderClock(dt, m);
+      kit.order.ghostU.uInk.value.copy(INK_D).lerp(INK_L, smoothstep(0.35, 0.65, L));
       for (let k = 0; k < N; k++) {
         const o = st[k], pk = E.pools[k], gp = o.g.position;
         const att = k === HUMAN ? 1 : 1 - 0.7 * human;          // attention shifts to the human
@@ -701,6 +750,7 @@ async function boot() {
         if (vis) { ctx.focus = 1 - smoothstep(0.3, 1.2, Math.abs(m.s - k)); o.update(simT, dt, ctx); }
       }
       kit.frame();
+      journey.update(ctx.U, simT, dark);
       lamps.instanceColor.needsUpdate = true;
       beams.instanceColor.needsUpdate = true;
       const hp = st[HUMAN].g.position;
@@ -712,6 +762,8 @@ async function boot() {
       const poolAt = E.pools[i0] + (E.pools[i1] - E.pools[i0]) * f;
       dirV.copy(SUN).lerp(RIM, dark).normalize().multiplyScalar(24);
       dir.target.position.copy(focusP); dir.position.copy(focusP).add(dirV);
+      const span = overview ? 17 : 7;
+      if (span !== shadowSpan) { shadowSpan = span; Object.assign(dir.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); dir.shadow.camera.updateProjectionMatrix(); }
       key.position.set(focusP.x, 3.7, focusP.z + 0.7);
       key.color.copy(WARM_K).lerp(RED_K, human);
       key.intensity = overview ? 0 : poolAt * (0.35 + 0.65 * dark) * 10 + human * dark * 4;
@@ -756,8 +808,9 @@ async function boot() {
       packets.instanceMatrix.needsUpdate = true;
       packets.instanceColor.needsUpdate = true;
 
+      renderer.shadowMap.needsUpdate = rendered < 4 || rendered % [1, 2, 4][tier] === 0;
       renderer.render(scene, camera);
-      if (window.__dr) { window.__dr.calls = renderer.info.render.calls; window.__dr.tris = renderer.info.render.triangles; window.__dr.dpr = dpr; window.__dr.tier = tier; }
+      if (window.__dr) { window.__dr.U = ctx.U; window.__dr.calls = renderer.info.render.calls; window.__dr.tris = renderer.info.render.triangles; window.__dr.dpr = dpr; window.__dr.tier = tier; }
       if (++rendered > 2) sample(dtMs, m);
       if (hud) {
         hudDts.push(dtMs); if (hudDts.length > 60) hudDts.shift();
@@ -778,6 +831,8 @@ function fail() { no3d = true; document.documentElement.classList.add('no-webgl'
 
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
 if (!phone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
+/* the hall multiplied: the picture of what all this is for */
+import('./halls.js?v=story').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
 /* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
 import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
 const moonHost = $('.moon-host');
