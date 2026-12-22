@@ -834,7 +834,7 @@ export function buildTruck(THREE, kit) {
   slabOf(BW, 0.02, 0.76, mats.graphite, BX, 0.455, 0); slabOf(BW, 0.02, 0.76, wallMat, BX, 1.235, 0); slabOf(BW, 0.8, 0.02, wallMat, BX, 0.85, -0.375);
   slabOf(0.02, 0.8, 0.76, wallMat, BX - BW / 2, 0.85, 0); slabOf(0.02, 0.8, 0.76, wallMat, BX + BW / 2, 0.85, 0);
   slabOf(1.5, 0.012, 0.03, mats.led, BX, 1.218, 0.1, 0.004);                                               // the bay's own light
-  for (const [x, y, z] of [[0.62, 0.625, -0.13], [0.62, 0.945, -0.13], [1.98, 0.625, -0.13]]) { slabOf(0.42, 0.31, 0.42, mats.shell, x, y, z, 0.03); slabOf(0.14, 0.06, 0.006, mats.led, x, y + 0.02, z + 0.213, 0.002); }
+  for (const [x, y, z] of [[0.62, 0.625, -0.13], [0.62, 0.945, -0.13], [1.98, 0.625, -0.13]]) { const m = new THREE.Mesh(kit.boxGeo, mats.shell); m.position.set(x, y, z); bay.add(m); slabOf(0.14, 0.06, 0.006, mats.led, x, y + 0.02, z + 0.213, 0.002); }
   // the frame round the opening, and the sill the box slides over
   for (const s of [-1, 1]) { slabOf(DOOR.w + 0.05, 0.022, 0.02, mats.face, DOOR.x, DOOR.y + s * (DOOR.h / 2 + 0.004), HW - 0.004, 0.006); slabOf(0.022, DOOR.h, 0.02, mats.face, DOOR.x + s * (DOOR.w / 2 + 0.004), DOOR.y, HW - 0.004, 0.006); }
   slabOf(DOOR.w, 0.014, 0.1, mats.platinum, DOOR.x, 0.475, HW - 0.03, 0.004);
@@ -844,6 +844,16 @@ export function buildTruck(THREE, kit) {
   // 0 shut … 1 open: the panel comes out of its frame, then runs along the rail
   function door(k) { const o = clamp(k / 0.18), s = sstep(0.14, 1, k); panel.position.z = HW - 0.008 + 0.034 * o; panel.position.x = DOOR.x - s * (DOOR.w + 0.02); bay.children.forEach(m => { if (m !== panel) m.visible = k > 0.001 || m.material === mats.graphite || m.material === mats.face; }); }
   door(0);
+
+  // the livery: the company's mark and name, on both sides, ahead of the door so that it stays in sight while the door is open
+  const lc = document.createElement('canvas'); lc.width = 1024; lc.height = 232;
+  const logoTex = new THREE.CanvasTexture(lc); logoTex.colorSpace = THREE.SRGBColorSpace; logoTex.anisotropy = 8;
+  const logoMat = new THREE.MeshLambertMaterial({ map: logoTex, transparent: true, depthWrite: false, emissive: 0xffffff, emissiveMap: logoTex, emissiveIntensity: 0.16 });
+  for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 1.24 * lc.height / lc.width), logoMat); m.position.set(-0.98, 0.87, s * (HW + 0.004)); if (s < 0) m.rotation.y = PI; m.renderOrder = 2; body.add(m); }
+  const mark = new Image();
+  const paint = () => { const c = lc.getContext('2d'); c.clearRect(0, 0, 1024, 232); if (mark.naturalWidth) c.drawImage(mark, 6, 26, 209, 180); c.fillStyle = '#0c0e10'; c.font = '650 148px "Golos Text", sans-serif'; c.letterSpacing = '-3px'; c.textBaseline = 'middle'; c.fillText('Платинум', 246, 122, 772); logoTex.needsUpdate = true; };
+  mark.onload = paint; mark.src = new URL('./platinum-logo.svg', import.meta.url).href;
+  document.fonts?.load('650 148px "Golos Text"', 'Платинум').then(paint, paint);
 
   const NW = WHEELS.length;
   const wheels = new THREE.InstancedMesh(A.wheel, [mats.graphite, mats.platinum], NW);

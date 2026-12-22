@@ -3,7 +3,7 @@
 // a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
 // computes every light pool in one shader, instanced beams, sprite glows, one shadow map that follows
 // the visitor (a slower machine redraws it every second or fourth frame).
-import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=pipeline';
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=carry';
 
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -385,11 +385,11 @@ async function boot() {
       import('three'),
       import('./vendor/jsm/environments/RoomEnvironment.js'),
       import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
-      import('./actors.js?v=pipeline'),
-      import('./figures.js?v=pipeline').catch(() => null),
-      import('./stands.js?v=pipeline').catch(() => null),
-      import('./agents.js?v=pipeline'),
-      import('./order.js?v=pipeline'),
+      import('./actors.js?v=carry'),
+      import('./figures.js?v=carry').catch(() => null),
+      import('./stands.js?v=carry').catch(() => null),
+      import('./agents.js?v=carry'),
+      import('./order.js?v=carry'),
     ]);
     ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
   } catch (err) { console.warn('three.js failed to load', err); return fail(); }
@@ -638,7 +638,7 @@ async function boot() {
     if (m.u >= N) { tp.copy(outp[0]); tl.copy(outp[1]); return; }
     const a = stPose[m.i], b = m.i < N - 1 ? stPose[m.i + 1] : outp;
     tp.copy(a[0]); tl.copy(a[1]);
-    lean(m.i, smoothstep(m.i === 7 ? 0.2 : 0, m.i === 7 ? 0.36 : 0.4, O.U - m.i));
+    lean(m.i, smoothstep(m.i === 7 ? 0.2 : 0, m.i === 7 ? 0.36 : 0.4, O.U - m.i) * (m.i === 7 ? 1 - 0.9 * smoothstep(0.55, 0.64, O.U - 7) : 1));   // at 08 it steps back again when the part is done
     tp.lerp(b[0], m.move); tl.lerp(b[1], m.move);
   }
 
@@ -705,12 +705,12 @@ async function boot() {
   const ctx = { dark: 0, L: 1, focus: 0, human: 0, camera, U: 0 };
   /* the order's clock follows the scroll at the pace of machinery, and works on by itself while the visitor stays:
      a click never skips the work, and a pause lets it finish. The ride (from 0.62) starts only with the scroll */
-  const O = { U: 0, at: -1, own: 0 }, PACE = [.14, .14, .14, .13, .12, .14, .14, .085, .16, .14];   // 08 takes its time: the cut is the point
+  const O = { U: 0, at: -1, own: 0 }, PACE = [.14, .14, .14, .13, .12, .14, .14, .1, .16, .14], STAY = [.6, .6, .6, .6, .6, .6, .6, .8, .6, .6];   // 08 takes its time: the cut is the point
   function orderClock(dt, m) {
     const i = Math.min(N - 1, Math.floor(m.u)), fr = m.u - i;
     if (i !== O.at) { O.at = i; O.own = 0; }
-    if (m.enter > 0.6 && Math.abs(O.U - m.u) < 1) O.own = Math.min(0.6, O.own + dt * PACE[i]);
-    const want = m.enter <= 0.6 ? 0 : i + Math.max(Math.min(1, fr), Math.min(0.6, O.own));
+    if (m.enter > 0.6 && Math.abs(O.U - m.u) < 1) O.own = Math.min(STAY[i], O.own + dt * PACE[i]);
+    const want = m.enter <= 0.6 ? 0 : i + Math.max(Math.min(1, fr), O.own);
     if (reduced) { O.U = i + Math.max(fr, 0.56); return O.U; }
     if (window.__drSnap) { O.U = m.enter <= 0.6 ? 0 : m.u; return O.U; }
     const gap = want - O.U;
@@ -845,9 +845,9 @@ function fail() { no3d = true; document.documentElement.classList.add('no-webgl'
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
 if (!phone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
 /* the hall's line goes on through the page */
-import('./line.js?v=pipeline').then(m => m.mountLine()).catch(e => console.warn('line', e));
+import('./line.js?v=carry').then(m => m.mountLine()).catch(e => console.warn('line', e));
 /* the hall multiplied: the picture of what all this is for */
-import('./halls.js?v=pipeline').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
+import('./halls.js?v=carry').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
 /* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
 import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
 const moonHost = $('.moon-host');

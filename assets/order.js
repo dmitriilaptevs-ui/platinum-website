@@ -179,6 +179,15 @@ export function createOrderKit(THREE, kit) {
     return { g, close };
   }
 
+  // the same box, closed, as one geometry: the belt, the pallet and the truck are full of them
+  function closedBox() {
+    const W = 0.42, H = 0.32, pos = [], nor = [], idx = [];
+    const add = (w, h, d, x, y, z) => { const g = new RoundedBox(w, h, d, 2, Math.min(0.007, h / 2.2)), b = pos.length / 3, p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); nor.push(n.getX(i), n.getY(i), n.getZ(i)); } if (g.index) for (const i of g.index.array) idx.push(i + b); else for (let i = 0; i < p.count; i++) idx.push(i + b); g.dispose(); };
+    add(W, H, W, 0, 0, 0); for (const s of [1, -1]) add(W / 2 - 0.002, 0.012, W, s * W / 4, H / 2 + 0.004, 0);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+  }
+  const boxGeo = closedBox();
+
   /* ───── the carrier: a hovering plate that takes the order along the line ───── */
   function carrier() {
     const g = new THREE.Group();
@@ -206,6 +215,7 @@ export function createOrderKit(THREE, kit) {
         const base = Math.floor(T / period + 1e-6) * period;
         if (q >= 0) { T = base + Math.min(period - 0.01, map(q)); }
         else if (o.near) T = base;
+        else if (q > -0.32 && T - base > 0.001) T = base + period;                  // the order is almost here: the place must be clear
         else { if (T - base > 0.001) { T = Math.min(base + period, T + dt * 2); if (T >= base + period - 1e-4) T = base + period; } }
         if (q >= 0 || T - Math.floor(T / period + 1e-6) * period < 0.002) o.near = true;
       }
@@ -215,7 +225,7 @@ export function createOrderKit(THREE, kit) {
     return o;
   }
 
-  return { geo, part: (lite = false) => make(true, lite ? small : geo), model: () => make(false), ghost, sheet, box, carrier, clock, jumps, ghostU, radiusAt, HALF, RAW };
+  return { geo, part: (lite = false) => make(true, lite ? small : geo), model: () => make(false), ghost, sheet, box, boxGeo, carrier, clock, jumps, ghostU, radiusAt, HALF, RAW };
 }
 
 /* ───────── the journey ─────────
@@ -230,11 +240,14 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
     { p: [0.5, 0.61, 0.05], out: [0.5, 0.99, 0.05], r: [-H, 0, 0], ro: [0, 0, H], s: 1.15, so: 0.9 },
     { p: [0.3, 0.8, 0], r: [0, 0, 0], s: 0.95 },
     { p: [0.95, 0.42, 1.0], r: [0, 0, 0], s: 0.62 },
-    { p: [1.3, 0.92, 0.15], r: [0, 0, 0], s: 0.74 },
-    { p: [-1.62, 0.52, 0.55], via: [-0.42, 0.95, 0.25], out: [0.74, 0.87, 0.02], r: [0, 0, -H], ro: [0, 0, 0], s: 0.62 },
-    { p: [-1.8, 0.5, 0.75], out: [-0.4, 0.69, -0.25], r: [0, 0, -H], ro: [0, 0, 0], s: 0.36, so: 1 },
-    { p: [0.7, 0.5, 1.2], r: [0, 0, 0], s: 1, sill: [0.7, 0.64, 0.66], into: [0.7, 0.64, -0.02] },
+    { p: [1.3, 0.88, 0.15], r: [0, 0, -H], s: 0.62, dock: [1.3, 0.6, 0.15] },
+    { p: [-1.62, 0.82, 0.55], r: [0, 0, -H], s: 0.62, dock: [-1.62, 0.54, 0.55], leave: 0.8 },
+    { p: [-1.8, 0.711, 0.75], out: [-0.4, 0.69, -0.25], r: [0, 0, -H], ro: [0, 0, 0], s: 0.36, so: 1, dock: [-1.8, 0.54, 0.75], take: [-0.4, 0.51, 0.45] },
+    { p: [0.7, 0.5, 1.2], r: [0, 0, 0], s: 1, sill: [0.7, 0.64, 0.66], into: [0.7, 0.64, -0.02], dock: [0.7, 0.32, 1.2] },
   ];
+  // how the order sits on the plate during each ride: turned so, its centre this high over the plate (by its scale)
+  const SEAT = [...[0, 1, 2].map(() => ({ r: [-0.1, 0, 0], h: () => 0.36 })), { r: [0, 0, H], h: s => 0.022 + HALF * s }, { r: [0, 0, 0], h: s => 0.088 + 0.165 * s },
+    ...[5, 6, 7].map(() => ({ r: [0, 0, -H], h: s => 0.02 + HALF * s })), { r: [0, 0, 0], h: () => 0.18 }];
   const sheet = order.sheet(), model = order.model(), part = order.part(), ghost = order.ghost(false), box = order.box(), plate = order.carrier();
   box.close(1);
   const root = new THREE.Group(); root.add(sheet.g, model.g, part.g, ghost.g, box.g); scene.add(root, plate);
@@ -249,7 +262,7 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
     pos,
     update(U, t, dark) {
       const k = Math.min(9, Math.floor(U)), q = U - k, now = S[k], nxt = S[Math.min(9, k + 1)];
-      const m = k < 9 ? clamp((q - 0.62) / 0.38) : 0;
+      const from = now.leave || 0.62, m = k < 9 ? clamp((q - from) / (1 - from)) : 0;
       const live = Math.sin(t * 1.5) * 0.02;
       // where it stands (a station that works on it may let it go elsewhere, turned another way)
       world(k, now.p, a); turn(k, now.r, qa); let s = now.s;
@@ -258,30 +271,35 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
       if (k === 9) {                                                             // the plate lifts the box to the sill; from there it slides into the bay
         a.lerpVectors(world(9, now.p, b), world(9, now.sill, d), step(0.03, 0.19, q)); a.lerp(world(9, now.into, d), step(0.2, 0.36, q));
       }
-      if (k < 3 || k === 6) a.y += live * (1 - m);
+      if (k < 3) a.y += live * (1 - m);
       root.position.copy(a); root.quaternion.copy(qa);
 
-      // the ride: off the station, down onto the plate, along the line, up to the next station
-      const ride = smooth((m - 0.12) / 0.76), onto = step(0.02, 0.34, m), off = step(0.66, 0.99, m);
-      linePoint(k + ride, c); c.y = 0.34 + Math.sin(t * 2.1) * 0.012;
-      const ahead = linePoint(Math.min(9, k + ride + 0.02), d); const yaw = Math.atan2(-(ahead.z - c.z), ahead.x - c.x);
-      plate.position.copy(c); plate.position.y -= 0.11;
-      if (Number.isFinite(yaw) && m > 0) plate.rotation.y = yaw;
-      if (k === 7 || k === 8) {                                      // at packing the plate waits in front of the feeder, clear of it
-        const w = k === 7 ? step(0.72, 1, m) : k === 8 ? 1 - step(0.05, 0.3, m) : 0;
-        if (w > 0) { world(8, [-1.15, 0, 1.75], b); plate.position.x = lerp(plate.position.x, b.x, w); plate.position.z = lerp(plate.position.z, b.z, w); }
+      // the ride. Nothing flies by itself: the plate comes to the place, the order is put on it, they go down the line together
+      // standing as one, and the plate docks where the next station takes the order from it
+      const e0 = clamp((m - 0.2) / 0.62), ride = smooth(e0), onto = step(0, 0.2, m), off = step(0.82, 1, m), last = Math.min(9, k + 1);
+      const place = (i, arr, out) => { if (arr) world(i, arr, out); else { linePoint(i, out); out.y = 0.23 + Math.sin(t * 2.1) * 0.012; } return out; };
+      const take = now.take || now.dock;
+      if (m === 0) {
+        place(k, now.dock, c); plate.quaternion.copy(stations[k].g.quaternion);
+        if (now.take) { const w = step(0.15, 0.42, q); c.lerp(place(k, take, d), w); b.set(0, -0.12, 0.95).applyQuaternion(stations[k].g.quaternion); c.addScaledVector(b, Math.sin(w * PI)); }   // round the arm, to the belt
+        if (k === 9) { c.lerp(world(9, [0.7, 0.46, 0.66], d), step(0.03, 0.19, q)); c.lerp(world(9, [1.9, 0.32, 1.7], d), step(0.38, 0.56, q)); }
+      } else {
+        linePoint(k + ride, c); c.y = 0.23 + Math.sin(t * 2.1) * 0.012;
+        const o1 = 1 - step(0, 0.34, e0), o2 = step(0.66, 1, e0);
+        if (take) { c.lerp(place(k, take, d), o1); if (o1 < 1) c.y += Math.sin(o1 * PI) * 0.16; }
+        if (nxt.dock) { c.lerp(place(last, nxt.dock, d), o2); if (o2 < 1) c.y += Math.sin(o2 * PI) * 0.3; }
+        plate.quaternion.copy(stations[k].g.quaternion).slerp(stations[last].g.quaternion, ride);
       }
-      if (k === 9) { a.lerpVectors(world(9, now.p, b), world(9, now.sill, d), step(0.03, 0.19, q)); a.lerp(world(9, [1.9, 0.5, 1.7], d), step(0.38, 0.56, q)); plate.position.copy(a); plate.position.y -= 0.185; plate.quaternion.copy(stations[9].g.quaternion); }
-      if (k === 6 && m === 0) { plate.position.copy(a); plate.position.y = 0.3 + live; plate.quaternion.copy(stations[6].g.quaternion); }
+      plate.position.copy(c);
       if (m > 0) {
-        const carry = k < 3 ? 0.36 : k === 8 ? 0.17 : 0.12; c.y += carry;
-        if (now.via && m < 0.34) {                                             // out through the machine's hatch, not through its wall
-          world(k, now.via, b); const z = step(0, 0.5, onto);
-          a.lerp(b, z); a.lerp(c, step(0.5, 1, onto));
-        } else { a.lerp(c, onto); a.y += Math.sin(onto * PI) * 0.18; }
-        world(k + 1, nxt.in || nxt.p, b); a.lerp(b, off); a.y += Math.sin(off * PI) * (k === 3 ? 0.12 : 0.32); if (k === 3) { b.set(0.75, 0, 0.35).applyQuaternion(stations[4].g.quaternion); a.addScaledVector(b, Math.sin(off * PI)); }   // into 05 it goes round the agent, not past its face
-        turn(k + 1, nxt.r, qb); qa.slerp(qb, smooth(m)); s = lerp(s, k === 8 ? 1 : nxt.s, smooth(m));
-        root.position.copy(a); root.quaternion.copy(qa);
+        const seat = SEAT[k], s1 = lerp(s, k === 8 ? 1 : nxt.s, ride), hop = nxt.dock ? 0 : 1;
+        turn(k, seat.r, qb); qa.slerp(qb, onto); turn(last, seat.r, qb); qa.slerp(qb, ride);
+        c.y += seat.h(s1); a.lerp(c, onto); if (!now.dock) a.y += Math.sin(onto * PI) * 0.16;
+        if (hop) {                                                                // no dock there: the order is lifted over and set down from above
+          world(last, nxt.in || nxt.p, b); a.lerp(b, off); a.y += Math.sin(off * PI) * (k === 3 ? 0.42 : 0.3);
+          turn(last, nxt.r, qb); qa.slerp(qb, off);
+        }
+        s = s1; root.position.copy(a); root.quaternion.copy(qa);
       }
       root.scale.setScalar(s); pos.copy(root.position);
 

@@ -236,7 +236,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
     for (const wx of [-0.85, 0.85]) for (const wz of [-0.42, 0.42]) { const w = new THREE.Mesh(wheel, mats.graphite); w.rotation.x = PI / 2; w.position.set(wx, 0.17, wz); g.add(w); }
     return { group: g, update() {} };
   }
-  const figKit = { RoundedBox, envMats, mats: { led: mats.led, shell: mats.shell, satin: mats.satin, graphite: mats.graphite, face: mats.face, platinum: mats.platinum, card: mats.card }, glowTex, fadeTex };
+  const figKit = { RoundedBox, envMats, get boxGeo() { return order.boxGeo; }, mats: { led: mats.led, shell: mats.shell, satin: mats.satin, graphite: mats.graphite, face: mats.face, platinum: mats.platinum, card: mats.card }, glowTex, fadeTex };
   const makeHuman = (g) => { try { if (figures?.buildHuman) { const h = figures.buildHuman(THREE, figKit); g.add(h.group); return h; } } catch (e) { console.warn('figures: human', e); } return plainHuman(g); };
   const makeTruck = (g) => { try { if (figures?.buildTruck) { const t = figures.buildTruck(THREE, figKit); g.add(t.group); return t; } } catch (e) { console.warn('figures: truck', e); } return plainTruck(g); };
 
@@ -564,17 +564,19 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       // the arm faces the machine's side hatch; the feeder tray is to its left
       const a = arm(g, -1.0, -0.05, 0.95);
       const TRAY = V3(-1.62, 0.64, 0.55), LOAD = V3(0.2, 0.85, 0.05), OUTSIDE = V3(-0.32, 0.85, 0.05);
-      const prog = program(a, [
-        { d: 0.6, mode: 'line', P: TRAY, phi: PI, open: 1 },                          // 0.00 down onto the blank
-        { d: 0.25, mode: 'line', P: TRAY, phi: PI, open: 0 },                         // 0.60 grip
-        { d: 0.5, mode: 'line', P: V3(-1.62, 1.0, 0.55), phi: PI, open: 0 },          // 0.85 lift it out of the feeder
+      // two ways to the same machine: from the feeder while nobody is near, from the docked plate when the order comes
+      const OVER8 = V3(-1.62, 1.3, 0.55), DOCK = V3(-1.62, 0.94, 0.55);
+      const [prog, progDock] = [TRAY, DOCK].map(PICK => program(a, [
+        { d: 0.6, mode: 'line', P: PICK, phi: PI, open: 1 },                          // 0.00 down onto the blank
+        { d: 0.25, mode: 'line', P: PICK, phi: PI, open: 0 },                         // 0.60 grip
+        { d: 0.5, mode: 'line', P: OVER8, phi: PI, open: 0 },                         // 0.85 lift it out of the feeder
         { d: 1.1, mode: 'joint', P: OUTSIDE, phi: PI / 2, open: 0 },                  // 1.35 swing to the hatch, level
         { d: 0.6, mode: 'line', P: LOAD, phi: PI / 2, open: 0 },                      // 2.45 in through the open hatch
         { d: 0.25, mode: 'line', P: LOAD, phi: PI / 2, open: 1 },                     // 3.05 release in the chuck
         { d: 0.5, mode: 'line', P: OUTSIDE, phi: PI / 2, open: 1 },                   // 3.30 back out
-        { d: 1.1, mode: 'joint', P: V3(-1.62, 1.0, 0.55), phi: PI, open: 1 },         // 3.80 back over the feeder
-        { d: 6.1, mode: 'line', P: V3(-1.62, 1.0, 0.55), phi: PI, open: 1 },          // 4.90 wait for the machine
-      ]);
+        { d: 1.1, mode: 'joint', P: OVER8, phi: PI, open: 1 },                        // 3.80 back over the feeder
+        { d: 6.1, mode: 'line', P: OVER8, phi: PI, open: 1 },                         // 4.90 wait for the machine
+      ]));
       if (!stand) rbox(0.56, 0.5, 0.56, 0.05, mats.satin, -1.62, 0.25, 0.55, g);
       // the billet is the order's own part, still uncut. It rides the gripper, then the chuck; the tool turns it into the sub
       const S8 = 0.62, GRIP = 0.12, pc = order.part(); pc.g.scale.setScalar(S8); g.add(pc.g);
@@ -592,31 +594,33 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       const warm = new THREE.Color(0xffd2a0), dim = new THREE.Color(0x8fa0b0);
       let held = false;
       return (t, dt, ctx) => {
-        const q = progress(ctx, 7), u = clk.tick(dt, q).u, near = clk.near, away = q > 0.62 && q < 1.05;
-        const { pose } = prog.at(near && q < 0 ? 0 : u);
+        const q = progress(ctx, 7), u = clk.tick(dt, q).u, near = clk.near, away = q > 0.8 && q < 1.05;
+        // for the order the arm also takes the finished part out: the loading, played backwards, down to the plate. v is the arm's own time
+        const back = near ? clamp((q - 0.57) / 0.21) : 0, v = back > 0 ? 4.9 - 4.3 * back - 0.6 * clamp((q - 0.8) / 0.1) : u;
+        const { pose } = (near ? progDock : prog).at(near && q < 0 ? 0 : Math.max(0, v));
         setPose(a, pose);
-        const inHand = u >= 0.85 && u < 3.3, inside = u >= 3.3;
-        const grab = smooth(clamp((u - 3.35) / 0.55)), leave = near ? 0 : smooth(clamp((u - 10.1) / 0.7));
+        const inHand = v >= 0.85 && v < 3.3, inside = v >= 3.3;
+        const grab = smooth(clamp((v - 3.35) / 0.55)), leave = near ? 0 : smooth(clamp((u - 10.1) / 0.7));
         if (inHand !== held) { (inHand ? a.held : g).add(pc.g); held = inHand; }
         const cut = clamp((u - 4.5) / 5.1), cutting = u >= 4.5 && cut < 1 && !away;
         if (inHand) { pc.g.position.set(0, GRIP, 0); pc.g.quaternion.copy(upQ); }
         else if (inside) { pc.g.position.copy(DROP8).lerp(WORK, grab); pc.g.position.x += leave * 1.1; pc.g.quaternion.copy(inQ).slerp(id, grab); }
-        else { pc.g.position.set(TRAY.x, TRAY.y - GRIP - (near ? 0 : 0.5 * (1 - smooth(clamp(u / 0.5)))), TRAY.z); pc.g.quaternion.copy(dnQ); }
+        else { pc.g.position.set(TRAY.x, near ? DOCK.y - GRIP : TRAY.y - GRIP - 0.5 * (1 - smooth(clamp(u / 0.5))), TRAY.z); pc.g.quaternion.copy(dnQ); }
         pc.g.visible = !away && !(near && q < 0) && leave < 0.99;
         pc.detail(ctx.focus > 0.02);
         pc.u.uCut.value = cut;
-        const spin = inside && grab > 0.95 && !away ? 1 : 0;
+        const spin = inside && grab > 0.95 && !away && back === 0 ? 1 : 0;
         if (spin) pc.mesh.rotation.x -= dt * (cutting ? 17 : 2.2); else if (!inside) pc.mesh.rotation.x = 0;
         jaws.rotation.x = pc.mesh.rotation.x;
         // the spindle comes for the billet, then draws it to the middle of the window
-        const reach = smooth(clamp((u - 2.9) / 0.45));
-        chuck.position.set(u < 3.35 ? THREE.MathUtils.lerp(1.36, DROP8.x + HL - 0.05, reach) : inside ? pc.g.position.x + HL - 0.05 : 1.36, 0.87, 0.02);
+        const reach = smooth(clamp((v - 2.9) / 0.45));
+        chuck.position.set(v < 3.35 ? THREE.MathUtils.lerp(1.36, DROP8.x + HL - 0.05, reach) : inside ? pc.g.position.x + HL - 0.05 : 1.36, 0.87, 0.02);
         if (away) chuck.position.x = 1.36;
         chuck.position.x = Math.min(1.36, chuck.position.x);
         { const l = Math.max(0.02, 1.49 - 0.11 - chuck.position.x); quill.scale.y = l; quill.position.x = 0.11 + l / 2; }
         const tx = (cut / 0.9 * 2 - 1) * order.HALF, over = cut > 0.9 ? 1 : 0, busy = smooth(clamp((u - 4.2) / 0.3)) * (1 - smooth(clamp((u - 9.4) / 0.3)));
         turret.position.set(Math.min(WORK.x + Math.min(order.HALF, tx) * S8, chuck.position.x - 0.09), WORK.y + (cut < 0.9 ? order.radiusAt(Math.min(order.HALF, tx)) : order.RAW) * S8 + 0.16 * (1 - busy) + over * 0.02, WORK.z);
-        const door = away ? 1 : smooth(clamp((u - 1.9) / 0.55)) * (1 - smooth(clamp((u - 3.8) / 0.4)));
+        const door = away ? 0 : smooth(clamp((v - 1.9) / 0.55)) * (1 - smooth(clamp((v - 3.8) / 0.4)));
         const flick = cutting ? 0.8 + Math.random() * 0.2 : 0;
         pc.u.uHot.value = flick * 1.3;
         winMat.color.copy(dim).lerp(warm, flick);
@@ -642,7 +646,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         rbox(2.8, 0.03, 0.56, 0.01, mats.graphite, 0.25, 0.515, -0.25, g);
       }
       // every box on the line is one instanced draw: five on the belt, three already on the pallet; their labels another
-      const NB = 5, boxes = new THREE.InstancedMesh(new RoundedBox(0.42, 0.32, 0.42, 3, 0.04), mats.shell, NB + 3);
+      const NB = 5, boxes = new THREE.InstancedMesh(order.boxGeo, mats.shell, NB + 3);
       const tags = new THREE.InstancedMesh(new RoundedBox(0.14, 0.06, 0.006, 2, 0.01), mats.led, NB + 3);
       g.add(boxes, tags);
       if (!stand) rbox(0.95, 0.12, 0.95, 0.03, mats.satin, 1.95, 0.06, 0.35, g);
@@ -654,17 +658,17 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         tags.setMatrixAt(NB + k, m4.compose(bp.setZ(0.35 + 0.213).setY(bp.y + 0.02), q0, one));
       }
       const a = arm(g, -1.05, 0.65, 0.85);
-      const FEED = V3(-1.8, 0.6, 0.75), DROP = V3(-1.05, 0.93, -0.25), ABOVE = V3(-1.05, 1.18, -0.25), OVER = V3(-1.8, 0.95, 0.75);
-      const prog = program(a, [
-        { d: 0.45, mode: 'line', P: FEED, phi: PI, open: 1 },         // 0.00 down onto the part
-        { d: 0.2, mode: 'line', P: FEED, phi: PI, open: 0 },          // 0.45 grip
+      const FEED = V3(-1.8, 0.6, 0.75), DROP = V3(-1.05, 0.93, -0.25), ABOVE = V3(-1.05, 1.18, -0.25), OVER = V3(-1.8, 1.15, 0.75), DOCK9 = V3(-1.8, 0.811, 0.75);
+      const [prog, progDock] = [FEED, DOCK9].map(PICK => program(a, [
+        { d: 0.45, mode: 'line', P: PICK, phi: PI, open: 1 },         // 0.00 down onto the part
+        { d: 0.2, mode: 'line', P: PICK, phi: PI, open: 0 },          // 0.45 grip
         { d: 0.4, mode: 'line', P: OVER, phi: PI, open: 0 },          // 0.65 lift it out of the feeder
         { d: 0.95, mode: 'joint', P: ABOVE, phi: PI, open: 0 },       // 1.05 swing over the empty box
         { d: 0.4, mode: 'line', P: DROP, phi: PI, open: 0 },          // 2.00 lower it in
         { d: 0.2, mode: 'line', P: DROP, phi: PI, open: 1 },          // 2.40 let go: the part is in the box
         { d: 0.35, mode: 'line', P: ABOVE, phi: PI, open: 1 },        // 2.60 up and clear
         { d: 1.05, mode: 'joint', P: OVER, phi: PI, open: 1 },        // 2.95 back over the feeder (the belt advances meanwhile)
-      ]);
+      ]));
       // the finished part, twice: in the gripper and rising in the feeder; the box it goes into stands open until it is in
       const S9 = 0.36, mk9 = (p, y) => { const o = order.part(true); o.g.scale.setScalar(S9); o.g.rotation.z = PI / 2; o.g.position.y = y; p.add(o.g); return o.g; };
       const part = mk9(a.held, 0.1), feed = mk9(g, FEED.y); feed.position.set(FEED.x, FEED.y - 0.1, FEED.z); feed.rotation.z = -PI / 2;
@@ -675,7 +679,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       let lastC = -1;
       return (t, dt, ctx) => {
         const q = progress(ctx, 8), { u, c, near } = clk.tick(dt, q), away = q > 0.62 && q < 1.05;
-        const { pose } = prog.at(near && q < 0 ? 0 : u);
+        const { pose } = (near ? progDock : prog).at(near && q < 0 ? 0 : u);
         setPose(a, pose);
         if (lastC >= 0 && c > lastC) work.packed++;
         lastC = c;
@@ -684,6 +688,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         feed.visible = u < 0.65 || u >= 1.2;
         if (near && (q < 0 || u >= 0.65)) feed.visible = false;
         feed.position.y = u < 0.65 ? FEED.y - 0.1 : FEED.y - 0.1 - 0.3 * (1 - smooth(clamp((u - 1.2) / 0.6)));
+        if (near) feed.position.y = DOCK9.y - 0.1;                             // the order's own part stands on the docked plate
         // the belt indexes one pitch after each drop
         const m = smooth(clamp((u - 2.95) / 0.8));
         for (let j = 0; j < NB; j++) {
