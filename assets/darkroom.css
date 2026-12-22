@@ -701,14 +701,19 @@ main { position: relative; }
 .pipe-nav > .pipe-play { display: none; }
 .tale .room { height: 100vh; height: 100lvh; }
 .phone.tale #hero, .phone.tale .pipeline { background: none; }
-.phone.tale #hero { align-content: end; min-height: 100svh; padding: calc(var(--bar-height, 100px) + 20px) var(--gutter) calc(30px + env(safe-area-inset-bottom)); }
+/* a phone's browser bar slides away while you scroll: the picture always covers the tallest screen (lvh), the words keep to the visible one (dvh),
+   and the page behind both has the same colour, so no strip can show at the bottom */
+html.tale { background: var(--ground, var(--paper)); --slack: 0px; }
+@supports (height: 100dvh) { html.tale { --slack: calc(100lvh - 100dvh); } }
+.tale body { background: none; }
+.phone.tale #hero { align-content: end; min-height: 100vh; min-height: 100lvh; padding: calc(var(--bar-height, 100px) + 20px) var(--gutter) calc(30px + var(--slack) + env(safe-area-inset-bottom)); }
 .phone.tale #hero::before, .phone.tale .pipe-sticky::before { display: block; z-index: 0; inset: auto 0 0; height: 50%; background: linear-gradient(transparent, color-mix(in srgb, var(--ground, var(--paper)) 45%, transparent) 26%, color-mix(in srgb, var(--ground, var(--paper)) 92%, transparent) 50%, var(--ground, var(--paper)) 68%); }
 .phone.tale #hero::before { z-index: 1; height: 62%; }
 .tale .top .meter { display: none; }
 .tale .scroll-cue { min-height: 46px; }
 .tale .scroll-cue svg { background: var(--ink); color: var(--paper); border-color: transparent; }
 .tale .pipeline { height: 1000svh; scroll-margin-top: 0; }
-.phone.tale .pipe-sticky { position: sticky; top: 0; height: 100svh; display: grid; align-content: end; overflow: hidden; padding: 0 var(--gutter) calc(26px + env(safe-area-inset-bottom)); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.phone.tale .pipe-sticky { position: sticky; top: 0; height: 100vh; height: 100lvh; display: grid; align-content: end; overflow: hidden; padding: 0 var(--gutter) calc(26px + var(--slack) + env(safe-area-inset-bottom)); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .tale .pipe-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tale .pipe-viewport { position: static; }
 .phone.tale .pipe-sticky::after { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--bar-height, 100px) + 52px); pointer-events: none; background: linear-gradient(var(--ground, var(--paper)) 66%, transparent); }
@@ -732,7 +737,7 @@ main { position: relative; }
 .pipe-play .i-pause, .pipe-play.is-on .i-play { display: none; }
 .pipe-play.is-on .i-pause { display: block; }
 .phone.tale .has-line .gate { -webkit-mask: none; mask: none; }       /* the last picture already ends in black */
-.phone.tale .pipe-outro { position: absolute; inset: 0; min-height: 0; align-content: end; padding: 0 var(--gutter) calc(40px + env(safe-area-inset-bottom)); opacity: 0; }
+.phone.tale .pipe-outro { position: absolute; inset: 0; min-height: 0; align-content: end; padding: 0 var(--gutter) calc(40px + var(--slack) + env(safe-area-inset-bottom)); opacity: 0; }
 @media (max-height: 680px) and (orientation: portrait) { .phone.tale .pipe-sticky::before { height: 66%; } }
 /* the same phone turned on its side: words on the left, the hall on the right */
 @media (orientation: landscape) {

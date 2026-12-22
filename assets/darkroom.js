@@ -3,7 +3,7 @@
 // a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
 // computes every light pool in one shader, instanced beams, sprite glows, one shadow map that follows
 // the visitor (a slower machine redraws it every second or fourth frame).
-import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=tale';
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=bar';
 
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -450,11 +450,11 @@ async function boot() {
       import('three'),
       import('./vendor/jsm/environments/RoomEnvironment.js'),
       import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
-      import('./actors.js?v=tale'),
-      import('./figures.js?v=tale').catch(() => null),
-      import('./stands.js?v=tale').catch(() => null),
-      import('./agents.js?v=tale'),
-      import('./order.js?v=tale'),
+      import('./actors.js?v=bar'),
+      import('./figures.js?v=bar').catch(() => null),
+      import('./stands.js?v=bar').catch(() => null),
+      import('./agents.js?v=bar'),
+      import('./order.js?v=bar'),
     ]);
     ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
   } catch (err) { console.warn('three.js failed to load', err); return fail(); }
@@ -695,9 +695,9 @@ async function boot() {
   /* stories: one shot per station (where the camera stands, what it looks at; the station's own metres), near and low. While the
      station works the camera creeps in; on the ride it rises, keeps its eye on the order and comes down at the next station */
   const SHOT = [
-    [[1.5, 1.5, 7.3], [.72, 1.2, .3]], [[-1.5, 1.2, 5.6], [.62, 1.08, 0]], [[1.5, 1.3, 6.9], [.42, 1.1, .1]], [[2.0, 1.0, 3.7], [.45, .95, .05]], [[-1.3, 1.45, 3.9], [.3, .85, 0]],
-    [[2.6, 1.6, 7.4], [.5, .9, .4]], [[-1.2, 1.15, 4.9], [.56, 1.06, .1]], [[.1, 1.35, 3.2], [.78, .88, 0]], [[-2.6, 1.7, 5.9], [-.35, .8, 0]], [[3.0, 1.15, 6.2], [.4, .85, 0]]];
-  const WIDE = { 7: [[-.9, 1.8, 7.2], [-.35, .9, .1]], 9: [[2.2, 2.0, 16], [-.6, 1.0, 0]] };       // 08 begins with the arm, then goes to the window; at 10 it steps back and the truck leaves
+    [[1.6, 1.55, 8.6], [.85, 1.2, .3]], [[-1.4, 1.3, 6.8], [.62, 1.1, 0]], [[1.5, 1.35, 8.2], [.5, 1.1, .1]], [[1.9, 1.15, 4.9], [.47, .95, .05]], [[-1.3, 1.6, 5.1], [.3, .88, 0]],
+    [[2.6, 1.8, 9.2], [.62, .92, .4]], [[-.9, 1.25, 6.7], [.68, 1.02, .1]], [[.2, 1.45, 4.6], [.8, .9, 0]], [[-2.4, 1.9, 8.2], [-.75, .8, .1]], [[2.8, 1.35, 8.2], [.55, .85, .2]]];
+  const WIDE = { 7: [[-1.0, 2.1, 10.8], [-.38, .95, .1]], 9: [[2.2, 2.0, 16], [-.6, 1.0, 0]] };       // 08 begins with the arm, then goes to the window; at 10 it steps back and the truck leaves
   const sp = new THREE.Vector3(), sl = new THREE.Vector3(), sp1 = new THREE.Vector3(), sl1 = new THREE.Vector3(), up = new THREE.Vector3(), HERO_T = [V(-1.5, 7.6, 13.5), V(2.2, -1.6, -9)], OUT_T = [V(-4, 11, -19), V(1.6, -2.4, -38)];
   function shotAt(k, q, p, l) {
     const S0 = SHOT[k], w = k === 7 ? 1 - smoothstep(.13, .3, q) + smoothstep(.62, .78, q) : k === 9 ? smoothstep(.34, .52, q) : 0;
@@ -707,6 +707,21 @@ async function boot() {
     l.y -= .085 * p.distanceTo(l);                               // the subject stands above the words
     p.applyMatrix4(st[k].g.matrixWorld); l.applyMatrix4(st[k].g.matrixWorld);
   }
+  /* on a ride the order never leaves the picture: whatever the camera is doing, it turns just enough to keep it inside the frame */
+  function keepOrder(m) {
+    const k = Math.min(N - 1, Math.floor(m.u));
+    if (k === N - 1 || m.u - k <= STAY[k]) return;
+    sl.copy(curLook);
+    for (let i = 0; i < 3; i++) {
+      camera.updateMatrixWorld(); sp.copy(journey.pos).project(camera);
+      if (sp.z > 1) return;
+      const ox = sp.x - clamp(sp.x, -.62, .62), oy = sp.y - clamp(sp.y, -.22, .62);
+      if (!ox && !oy) return;
+      const h = Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(sl);
+      sl.addScaledVector(up.setFromMatrixColumn(camera.matrixWorld, 0), ox * h * camera.aspect).addScaledVector(up.setFromMatrixColumn(camera.matrixWorld, 1), oy * h);
+      camera.lookAt(sl);
+    }
+  }
   let taleFov = 46;
   function taleCamera(m) {
     const k = Math.min(N - 1, Math.floor(m.u)), q = m.u - k, from = k === N - 1 ? .62 : STAY[k], r = smoothstep(from, 1, q);
@@ -715,7 +730,11 @@ async function boot() {
       if (k < N - 1) shotAt(k + 1, 0, sp, sl); else { sp.copy(OUT_T[0]); sl.copy(OUT_T[1]); }
       const arch = Math.sin(r * Math.PI);
       tp.lerp(sp, r); tl.lerp(sl, r);
-      if (k < N - 1) { tl.lerp(up.copy(journey.pos), .75 * arch); tp.y += 1.5 * arch; tp.z += 1.6 * arch; }
+      if (k < N - 1) {                                             // the ride belongs to the order: the eye takes hold of it at once and lets go only on arrival
+        tp.y += 1.9 * arch; tp.z += 2.6 * arch;
+        up.copy(journey.pos); up.y -= .085 * tp.distanceTo(up);
+        tl.lerp(up, smoothstep(0, .28, r) * (1 - smoothstep(.76, 1, r)));
+      }
     }
     const e = 1 - smoothstep(.1, 1, m.enter);
     if (e > 0) { const w = (1 - W.amb) * 3; tp.lerp(HERO_T[0], e); tl.lerp(HERO_T[1], e); tp.x -= .6 * w; tp.y += 1.1 * w; tp.z += 2.6 * w; }
@@ -882,12 +901,13 @@ async function boot() {
       /* camera */
       cameraTarget(m);
       if (!curInit || reduced || window.__drSnap) { curPos.copy(tp); curLook.copy(tl); curInit = true; }
-      const ck = 1 - Math.exp(-dt * (tale ? 8 : 3.4));
+      const ck = 1 - Math.exp(-dt * (tale ? 11 : 3.4));
       if (tale && mobileCam && Math.abs(camera.fov - taleFov) > .01) { camera.fov = taleFov; camera.updateProjectionMatrix(); }
       curPos.lerp(tp, ck); curLook.lerp(tl, ck);
       camera.position.copy(curPos);
       if (!reduced) camera.position.x += Math.sin(simT * 0.2) * (tale ? .035 : 0.12);
       camera.lookAt(curLook);
+      if (tale && mobileCam && m.enter >= 1) keepOrder(m);
       // Ось камеры проходит через свободную от текста правую часть кадра.
       const shift = mobileCam ? 0 : .192 * smoothstep(0, 1, m.enter) + (1 - smoothstep(0, 1, m.enter)) * (.206 - .143 / camera.aspect);
       camera.projectionMatrix.elements[8] = -2 * shift;
@@ -922,7 +942,7 @@ async function boot() {
 
       renderer.shadowMap.needsUpdate = rendered < 4 || rendered % [1, 2, 4][tier] === 0;
       renderer.render(scene, camera);
-      if (window.__dr) { window.__dr.U = ctx.U; window.__dr.calls = renderer.info.render.calls; window.__dr.tris = renderer.info.render.triangles; window.__dr.dpr = dpr; window.__dr.tier = tier; }
+      if (window.__dr) { tmpP.copy(journey.pos).project(camera); window.__dr.at = [tmpP.x * .5 + .5, .5 - tmpP.y * .5]; window.__dr.U = ctx.U; window.__dr.calls = renderer.info.render.calls; window.__dr.tris = renderer.info.render.triangles; window.__dr.dpr = dpr; window.__dr.tier = tier; }
       if (++rendered > 2) sample(dtMs, m);
       if (hud) {
         hudDts.push(dtMs); if (hudDts.length > 60) hudDts.shift();
@@ -951,9 +971,9 @@ function fail() {
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
 if (!isPhone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
 /* the hall's line goes on through the page */
-import('./line.js?v=tale').then(m => m.mountLine()).catch(e => console.warn('line', e));
+import('./line.js?v=bar').then(m => m.mountLine()).catch(e => console.warn('line', e));
 /* the hall multiplied: the picture of what all this is for */
-import('./halls.js?v=tale').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
+import('./halls.js?v=bar').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
 /* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
 import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
 const moonHost = $('.moon-host');
