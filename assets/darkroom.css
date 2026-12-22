@@ -200,16 +200,6 @@ html:not(.js) .pipe-outro { position: static; opacity: 1; padding: 60px var(--gu
 .where-list h3 { font-family: var(--display); font-weight: 560; font-size: clamp(1.6rem, 2.4vw, 2.2rem); line-height: 1.02; }
 .where-list p { color: var(--steel); max-width: 30ch; }
 /* small line glyphs, drawn in CSS: a micrometer gap, a flask, a dome, a needle */
-.where-glyph { position: relative; width: 44px; height: 44px; margin-bottom: 6px; color: var(--lumen); }
-.where-glyph::before, .where-glyph::after { content: ''; position: absolute; }
-.g-precision::before { left: 4px; right: 4px; top: 14px; height: 16px; border: 1.5px solid currentColor; border-radius: 2px; }
-.g-precision::after { left: 21px; top: 6px; width: 2px; height: 32px; background: currentColor; box-shadow: 0 0 10px currentColor; }
-.g-chem::before { left: 15px; top: 3px; width: 14px; height: 15px; border: 1.5px solid currentColor; border-bottom: 0; }
-.g-chem::after { left: 6px; top: 17px; width: 32px; height: 24px; border: 1.5px solid currentColor; border-radius: 0 0 14px 14px; background: linear-gradient(to top, rgb(233 238 242 / .5) 0 45%, transparent 45%); }
-.g-food::before { left: 4px; right: 4px; top: 10px; height: 26px; border: 1.5px solid currentColor; border-bottom-width: 0; border-radius: 22px 22px 0 0; }
-.g-food::after { left: 0; right: 0; top: 35px; height: 1.5px; background: currentColor; }
-.g-cloth::before { left: 6px; top: 20px; width: 32px; height: 1.5px; background: currentColor; transform: rotate(-35deg); }
-.g-cloth::after { left: 30px; top: 6px; width: 7px; height: 7px; border: 1.5px solid currentColor; border-radius: 50%; }
 
 /* ───── fence ───── */
 .fence { border-top: 1px solid var(--hair); }
@@ -662,14 +652,12 @@ main { position: relative; }
 .has-line .gate-today { margin-top: 14px; border-left-color: rgb(230 29 50 / .25); transition: border-color .5s, color .5s; }
 .has-line .gate-today.on { border-left-color: var(--red); color: var(--lumen); }
 .has-line :is(.where-list, .fence-proof) li { border-top-color: transparent; transition: opacity .8s var(--ease) var(--rv, 0ms), transform .9s var(--ease) var(--rv, 0ms); }
-.has-line .where-glyph { opacity: .35; transition: opacity .6s, filter .6s; }
-.has-line .where-list li.on .where-glyph { opacity: 1; filter: drop-shadow(0 0 9px rgb(190 220 255 / .65)); }
 .has-line :is(.where-list, .fence-proof) h3 { color: var(--steel); transition: color .6s; }
 .has-line :is(.where-list, .fence-proof) li.on h3 { color: var(--lumen); }
 .has-line .rig-fence { transition: border-color .8s, box-shadow .8s; }
 .has-line .rig.on .rig-fence { border-color: rgb(233 238 242 / .75); box-shadow: 0 0 60px rgb(150 190 235 / .13); }
 .has-line .path::before { display: none; }
-.has-line .path li::before { transition: background .4s, box-shadow .4s, opacity 1.6s; background: #000; z-index: 4; }
+.has-line .path li:not(.is-moon)::before { transition: background .4s, box-shadow .4s, opacity 1.6s; background: #000; z-index: 4; }
 .has-line .path li:not(.is-moon).on::before { background: var(--lumen); box-shadow: 0 0 12px var(--lumen); }
 .has-line .path li:not(.is-moon):not(.on)::before { background: #000; box-shadow: none; }
 .has-line .path .when { color: var(--steel); transition: color .5s; }
@@ -688,3 +676,23 @@ main { position: relative; }
 .has-line .gate-checks li { position: relative; padding-left: 28px; }
 .has-line .gate-checks li::before { position: absolute; left: 0; top: 19px; margin: 0; width: 8px; height: 8px; }
 .phone .has-line .gate-checks :is(li, .gate-checks-title) { padding-left: 22px; }
+
+/* the four industries: line drawings in the manner of the customer's sheet. They draw themselves as the order passes, then keep working */
+.where-art { width: min(100%, 176px); height: auto; margin-bottom: 14px; overflow: visible; fill: none; stroke: var(--lumen); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .3; transition: opacity .6s, filter .8s; }
+.where-art .thin { stroke-width: .8; opacity: .6; }
+.where-art circle { fill: var(--lumen); stroke: none; }
+.js .where-art path { stroke-dasharray: 1; }
+.where-list li.on .where-art { opacity: 1; filter: drop-shadow(0 0 7px rgb(190 220 255 / .4)); }
+.where-list li.on .where-art path { animation: draw 1.5s var(--ease) both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.on .caliper { animation: caliper 4.5s 1.5s var(--ease) infinite; }
+@keyframes caliper { 0%, 100% { transform: translateX(0); } 45%, 60% { transform: translateX(22px); } }
+.on .stir { animation: stir 1.1s 1.2s linear infinite; transform-origin: 66px 46px; }
+@keyframes stir { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.12); } }
+.on .drop { animation: drop 1.6s 1.4s ease-in infinite; }
+@keyframes drop { 0% { transform: none; opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
+.on .flow { animation: flow 2s 1.2s linear infinite; }
+@keyframes flow { 0% { transform: translateY(-4px); opacity: 0; } 40% { opacity: .7; } 100% { transform: translateY(12px); opacity: 0; } }
+.where-list li.on .where-art .cut { stroke: #fff; stroke-width: 2.6; stroke-dasharray: .07 .93; animation: cut 5s 1.4s linear infinite; }
+@keyframes cut { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .where-art *, .where-list li.on .where-art path { animation: none !important; } .where-art { opacity: 1; } }

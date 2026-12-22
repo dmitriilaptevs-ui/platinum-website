@@ -41,7 +41,7 @@ export function platinaGeometry(THREE, fine = false) {
   const withNormals = (p, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(i); g.computeVertexNormals(); const n = [...g.attributes.normal.array]; g.dispose(); return n; };
 
   // a shell: elliptic sections along the span, over the outline
-  function shell(poly, dk, back, paint, seat = false) {
+  function shell(poly, dk, back, paint, seat) {
     const p = [], i = [], N = COL * 2 + 1;
     for (let a = 0; a < N; a++) {
       const w = (a - COL) / COL, u = sin(abs(w) * PI / 2), x = u * 186.4, c = column(poly, x);
@@ -49,8 +49,12 @@ export function platinaGeometry(THREE, fine = false) {
     }
     for (let a = 0; a < N - 1; a++) for (let j = 0; j < SEG; j++) { const k = (j + 1) % SEG, q = a * SEG; i.push(q + j, q + SEG + j, q + k, q + k, q + SEG + j, q + SEG + k); }
     for (const [row, s] of [[0, 1], [N - 1, -1]]) { const m = p.length / 3, q = row * SEG; let x = 0, y = 0, z = 0; for (let j = 0; j < SEG; j++) { x += p[(q + j) * 3]; y += p[(q + j) * 3 + 1]; z += p[(q + j) * 3 + 2]; } p.push(x / SEG - s * 0.004, y / SEG, z / SEG); for (let j = 0; j < SEG; j++) { const k = (j + 1) % SEG; if (s > 0) i.push(m, q + j, q + k); else i.push(m, q + k, q + j); } }
-    // the seat of the glass: under it the body gives way, so nothing shows in front of the bezel
-    if (seat) for (let v = 0; v < p.length; v += 3) if (p[v + 2] > 0) { const r = hypot(p[v] / RX, p[v + 1] / RY); if (r < 1.04) p[v + 2] = min(p[v + 2], faceZ(p[v], p[v + 1]) - 0.09 * smooth((1.04 - r) / 0.08)); }
+    // the seat of the glass: under the oval every shell stays below the face plate, and leaves it smoothly outside the rim.
+    // No shell can cross the rim, so its edge is the rim's own clean curve
+    for (let v = 0; v < p.length; v += 3) if (p[v + 2] > sweep(abs(p[v]) * 2)) {
+      const r = hypot(p[v] / RX, p[v + 1] / RY), cap = faceZ(p[v], p[v + 1]) - seat + 0.5 * max(0, r - 1.05) ** 1.5, z = p[v + 2], K = 0.014, d = clamp(0.5 + (z - cap) / (2 * K));
+      p[v + 2] = z + (cap - z) * d - K * d * (1 - d);
+    }
     const n = withNormals(p, i), c = [];
     for (let v = 0; v < p.length; v += 3) c.push(...paint(p[v], p[v + 1], p[v + 2], n[v + 1]));
     return { p, n, c, i };
@@ -62,8 +66,8 @@ export function platinaGeometry(THREE, fine = false) {
   function rim(r, w, t, lift, rgb) {
     const p = [], i = [], A = fine ? 144 : 56, B = fine ? 14 : 8;
     for (let a = 0; a <= A; a++) for (let b = 0; b < B; b++) { const f = b / B * TAU, [x, y] = oval(r + w * cos(f) / RY, a / A * TAU); p.push(x, y, faceZ(x, y) + lift + t * sin(f) * (sin(f) < 0 ? 4.5 : 1)); }
-    for (let a = 0; a < A; a++) for (let b = 0; b < B; b++) { const c = (b + 1) % B, q = a * B; i.push(q + b, q + c, q + B + b, q + c, q + B + c, q + B + b); }
-    const n = withNormals(p, i); for (let v = 0; v < p.length; v += 3) if (n[v + 2] < 0 && p[v + 2] > 9) n[v + 2] *= -1;
+    for (let a = 0; a < A; a++) for (let b = 0; b < B; b++) { const c = (b + 1) % B, q = a * B; i.push(q + b, q + B + b, q + c, q + c, q + B + b, q + B + c); }
+    const n = withNormals(p, i);
     return { p, n, c: Array.from({ length: p.length / 3 }, () => rgb).flat(), i };
   }
 
@@ -72,10 +76,10 @@ export function platinaGeometry(THREE, fine = false) {
     const low = smooth((0.03 - y) / 0.26), wing = smooth((abs(x) - 0.2) / 0.24), r = hypot(x / RX, y / RY), rimK = z > 0 ? smooth((1.32 - r) / 0.3) : 0;
     const k = 1 - 0.3 * low * (1 - 0.35 * wing) - 0.13 * rimK - 0.1 * smooth(-ny) - (z < 0 ? 0.12 : 0);
     return [k * (1 - 0.07 * low), k * (1 - 0.03 * low), k];
-  }, true)]);
+  }, 0.008)]);
   const trim = pack([
-    shell(inlay, 0.94, -0.012, () => [0.012, 0.02, 0.036]),
-    shell(under, 0.84, -0.026, (x, y) => { const k = 0.52 + 0.28 * smooth((y + 0.28) / 0.3); return [k * 0.9, k * 0.96, k * 1.06]; }),
+    shell(inlay, 0.94, -0.012, () => [0.012, 0.02, 0.036], 0.022),
+    shell(under, 0.84, -0.026, (x, y) => { const k = 0.52 + 0.28 * smooth((y + 0.28) / 0.3); return [k * 0.9, k * 0.96, k * 1.06]; }, 0.034),
     rim(1.015, 0.0105, 0.016, 0.004, [0.5, 0.57, 0.67]),
     rim(0.945, 0.0125, 0.013, 0.007, [0.012, 0.016, 0.026]),
   ]);

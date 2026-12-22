@@ -36,9 +36,9 @@ export function mountLine() {
     if (wide) {
       plan.push({ p: [[x0, top], [x0, checks[0].t - 62], [cx, checks[0].t - 62], [cx, redY], [today.l + 1, redY], [today.l + 1, today.b], [today.l + 1, today.b + 34], [L, today.b + 34], [L, wl.t], [R, wl.t], [R, out.y], [out.r + 10, out.y]] });
       plan.push({ p: [[rigF.l - 2, rigF.y], [L, rigF.y], [L, proof.t], [R, proof.t], [R, H ? H.t + (H.b - H.t) * 0.95 : steps[0].t - 60], [W / 2, H ? H.t + (H.b - H.t) * 0.95 : steps[0].t - 60]] });
-      plan.push({ p: [[W / 2, H ? H.t + (H.b - H.t) * 0.95 : steps[0].t - 60], [pl, H ? H.t + (H.b - H.t) * 0.95 : steps[0].t - 60], [pl, steps[steps.length - 1].t + 14]] });
+      plan.push({ p: [[W / 2, H ? H.t + (H.b - H.t) * 0.95 : steps[0].t - 60], [pl, H ? H.t + (H.b - H.t) * 0.95 : steps[0].t - 60], [pl, steps[steps.length - 1].t - 36]] });                     // down to the Moon's edge
     } else {
-      plan.push({ p: [[L, top], [L, H ? H.t + 10 : steps[0].t - 40], [L, steps[0].t - 24], [pl, steps[0].t - 24], [pl, steps[steps.length - 1].t + 10]] });
+      plan.push({ p: [[L, top], [L, H ? H.t + 10 : steps[0].t - 40], [L, steps[0].t - 24], [pl, steps[0].t - 24], [pl, steps[steps.length - 1].t - 18]] });
     }
     const moonB = steps[steps.length - 1].b + (wide ? 34 : 24);
     plan.push({ p: [[pl, moonB], [pl, moonB + 30], [L, moonB + 30], [L, B.y], [B.l - 2, B.y]] });
@@ -68,7 +68,7 @@ export function mountLine() {
       ...$$('.where-list li').map(el => { const q = box(el); return near(el, wide ? q.l + 22 : L, q.t); }),
       near($('.rig'), wide ? out.r : L, out.y),
       ...$$('.fence-proof li').map(el => { const q = box(el); return near(el, wide ? q.l + 10 : L, q.t); }),
-      ...$$('li', pathOl).map((el, i) => near(el, pl, steps[i].t + 34)),
+      ...$$('li', pathOl).map((el, i) => near(el, pl, steps[i].t + (i === steps.length - 1 ? -30 : 34))),
       { el: btn, key: keys[keys.length - 1][0] - 4, cls: 'arrived' },
     ];
     const red = wide ? [redY, today.b + 34] : [today.t, today.b];

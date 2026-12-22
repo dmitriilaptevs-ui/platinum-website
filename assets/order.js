@@ -237,7 +237,7 @@ export const PLACED = 0.613;
 export function createJourney(THREE, { kit, order, scene, stations, linePoint }) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), H = PI / 2;
   const S = [
-    { in: [1.9, 0.5, 0.9], p: [1.0, 1.28, 0.62], r: [-0.12, -0.16, 0.03], s: 1.35 },
+    { in: [1.9, 0.5, 0.9], p: [1.3, 1.42, 0.45], r: [-0.12, -0.12, 0.03], s: 1.4 },
     { p: [0.62, 1.86, -0.3], r: [-0.1, 0, 0], s: 1.45 },
     { p: [0.62, 1.66, -0.1], r: [-0.12, -0.05, 0.02], s: 1.25 },
     { p: [0.5, 0.61, 0.05], out: [0.5, 0.99, 0.05], r: [-H, 0, 0], ro: [0, 0, H], s: 1.15, so: 0.9 },

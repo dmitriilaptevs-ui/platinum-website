@@ -148,47 +148,66 @@ export function buildHuman(THREE, kit) {
   const lerp3 = (a, b, k, s) => [s * (a[0] + (b[0] - a[0]) * k), a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   const onLine = (a, b, k, ra, rb, s) => { const c = lerp3(a, b, k, s); return ring(c[1], ra, rb, c[0], c[2]); };
 
-  // torso + pelvis (bone 1): hips, a waist, a chest, a slope of trapezius into the neck; the pelvis closes inside the thighs
-  add(loft([
-    ring(0.76, 0, 0, 0, -0.004), ring(0.78, 0.10, 0.07, 0, -0.004, 2.2), ring(0.83, 0.152, 0.094, 0, -0.004, 2.3), ring(0.89, 0.17, 0.104, 0, -0.004, 2.4),
-    ring(0.95, 0.164, 0.103, 0, -0.002, 2.4), ring(1.01, 0.146, 0.095, 0, 0.002, 2.4), ring(1.07, 0.13, 0.089, 0, 0.005, 2.4), ring(1.15, 0.139, 0.094, 0, 0.008, 2.4),
-    ring(1.24, 0.158, 0.104, 0, 0.012, 2.5), ring(1.32, 0.174, 0.107, 0, 0.012, 2.5), ring(1.385, 0.173, 0.098, 0, 0.006, 2.4),
-    ring(1.425, 0.154, 0.084, 0, 0.001, 2.2), ring(1.452, 0.094, 0.066, 0, 0, 2.0), ring(1.48, 0, 0),
-  ], 30), 1);
+  // the clothes are told apart by a tone carried in the fraction of the bone index: 0 jacket and skin · .1 trousers, gloves · .2 helmet, reflective bands · .3 boots, glasses, belt
+  const DARK = 0.1, LITE = 0.2, INKY = 0.3;
 
-  // neck + head (bone 2)
-  add(loft([ring(1.41, 0.056, 0.058, 0, 0.002), ring(1.455, 0.049, 0.051, 0, 0.006), ring(1.51, 0.045, 0.048, 0, 0.011), ring(1.56, 0.044, 0.047, 0, 0.014)], 20), 2);
+  // hips under the jacket, the jacket itself: a straight work cut with an open hem, square shoulders, a standing collar
+  add(loft([ring(0.76, 0, 0, 0, -0.004), ring(0.78, 0.11, 0.08, 0, -0.004, 2.3), ring(0.86, 0.165, 0.104, 0, -0.004, 2.5), ring(0.95, 0.16, 0.1, 0, -0.002, 2.5), ring(0.96, 0, 0)], 28), 1 + DARK);
+  const COAT = [[0.835, 0.178, 0.116, 0], [0.9, 0.18, 0.117, 0], [1.0, 0.172, 0.113, 0.002], [1.1, 0.168, 0.112, 0.006], [1.2, 0.176, 0.117, 0.01], [1.3, 0.188, 0.119, 0.011], [1.37, 0.197, 0.112, 0.007], [1.415, 0.196, 0.098, 0.002], [1.442, 0.165, 0.082, 0], [1.456, 0.11, 0.07, 0]];
+  const coatAt = y => { let k = 0; while (k < COAT.length - 2 && COAT[k + 1][0] < y) k++; const A = COAT[k], B = COAT[k + 1], f = clamp((y - A[0]) / (B[0] - A[0])); return [mix(A[1], B[1], f), mix(A[2], B[2], f), mix(A[3], B[3], f)]; };
+  add(loft([ring(0.87, 0.15, 0.09), ring(0.833, 0.165, 0.104), ...COAT.map(([y, a, b, z]) => ring(y, a, b, 0, z, 2.7)), ring(1.464, 0.066, 0.06), ring(1.464, 0, 0)], 36), 1);
+  add(loft([ring(1.425, 0.074, 0.07, 0, 0), ring(1.485, 0.066, 0.064, 0, 0.004), ring(1.49, 0.06, 0.058, 0, 0.004), ring(1.45, 0.055, 0.053, 0, 0.004)], 24), 1);
+  for (const [y0, y1, tone] of [[1.0, 1.035, LITE], [1.17, 1.205, LITE], [0.842, 0.862, DARK]]) {
+    const a = coatAt(y0), b = coatAt(y1), g = 0.0035;
+    add(loft([ring(y0, a[0] - 0.004, a[1] - 0.004, 0, a[2], 2.7), ring(y0, a[0] + g, a[1] + g, 0, a[2], 2.7), ring(y1, b[0] + g, b[1] + g, 0, b[2], 2.7), ring(y1, b[0] - 0.004, b[1] - 0.004, 0, b[2], 2.7)], 36), 1 + tone);
+  }
+  for (const s of [-1, 1]) {                                                       // the braces of the vest, chest to shoulder, and a pocket flap
+    add(boxPart(THREE, RoundedBox, 0.032, 0.21, 0.006, 0.002, s * 0.088, 1.3, 0.1215, -0.06, 0, 0, 2), 1 + LITE);
+    add(boxPart(THREE, RoundedBox, 0.075, 0.012, 0.01, 0.004, s * 0.09, 1.135, 0.118, 0, s * 0.2, 0, 2), 1 + DARK);
+  }
+  add(boxPart(THREE, RoundedBox, 0.007, 0.56, 0.008, 0.003, 0, 1.12, 0.1215, -0.012, 0, 0, 2), 1 + DARK);   // the zip
+
+  // neck + head (bone 2): a jaw, a nose, ears; safety glasses; a hard hat with a peak and a ridge
+  add(loft([ring(1.42, 0.05, 0.052, 0, 0.002), ring(1.47, 0.046, 0.049, 0, 0.006), ring(1.52, 0.045, 0.048, 0, 0.011), ring(1.56, 0.044, 0.047, 0, 0.014)], 20), 2);
   {
-    const hc = 1.628, hr = 0.122, rs = [], N = 16;
+    const hc = 1.622, hr = 0.115, rs = [], N = 16;
     for (let k = 0; k <= N; k++) {
-      const t = -Math.cos((k / N) * PI), f = k === 0 || k === N ? 0 : Math.sqrt(1 - t * t);
-      const jaw = 1 - 0.2 * clamp((-t - 0.2) / 0.8);
-      rs.push({ x: 0, y: hc + t * hr, z: 0.012 - 0.016 * (t + 1) / 2, a: 0.078 * f * (1 + 0.06 * t) * jaw, b: 0.099 * f * (1 + 0.04 * t) * (1 - 0.1 * clamp((-t - 0.3) / 0.7)) });
+      const t = -Math.cos((k / N) * PI), f = k === 0 || k === N ? 0 : Math.sqrt(1 - t * t) ** 0.9;
+      const jaw = 1 - 0.17 * clamp((-t - 0.15) / 0.85);
+      rs.push({ x: 0, y: hc + t * hr, z: 0.014 - 0.014 * (t + 1) / 2, a: 0.077 * f * jaw, b: 0.095 * f * (1 - 0.06 * clamp((-t - 0.3) / 0.7)), n: 2.15 });
     }
-    add(loft(rs, 28), 2);
+    add(loft(rs, 30), 2);
+    add(ball(0, 1.604, 0.106, 0.0105, 0.021, 0.013, 10, 8), 2);
+    for (const s of [-1, 1]) add(ball(s * 0.077, 1.612, 0.004, 0.009, 0.024, 0.015, 10, 8), 2);
+    add(loft([ring(1.61, 0.072, 0.09, 0, 0.013, 2.3), ring(1.612, 0.0795, 0.1015, 0, 0.012, 2.3), ring(1.645, 0.0805, 0.1025, 0, 0.011, 2.3), ring(1.648, 0.072, 0.09, 0, 0.01, 2.3)], 30), 2 + INKY);
+    const dome = [[1.654, 0.099, 0.119], [1.675, 0.099, 0.118], [1.7, 0.095, 0.113], [1.725, 0.085, 0.1], [1.745, 0.068, 0.08], [1.758, 0.045, 0.053], [1.764, 0.018, 0.021], [1.765, 0, 0]];
+    add(loft([ring(1.654, 0.085, 0.1, 0, 0.004), ...dome.map(([y, a, b]) => ring(y, a, b, 0, 0.004))], 34), 2 + LITE);
+    add(loft([ring(1.652, 0.088, 0.105, 0, 0.004), ring(1.648, 0.112, 0.14, 0, 0.016), ring(1.653, 0.114, 0.143, 0, 0.017), ring(1.661, 0.1, 0.12, 0, 0.005)], 34), 2 + LITE);
+    add(loft([[-0.1, 0.0], [-0.085, 0.012], [-0.05, 0.016], [0, 0.0175], [0.05, 0.016], [0.09, 0.012], [0.108, 0.0]].map(([z, a]) => ({ x: 0, y: 1.655 + 0.108 * Math.sqrt(Math.max(0, 1 - (z / 0.122) ** 2)), z: z + 0.004, a, b: a * 0.8 })), 12, { axis: 'z' }), 2 + LITE);
   }
 
-  // arms and legs, both sides
+  // sleeves with a band and a cuff, gloves, trousers that fall straight, boots with a sole
   for (const s of [-1, 1]) {
     const bU = s > 0 ? 6 : 3, bF = bU + 1, bH = bU + 2;
-    add(ball(s * S0[0], S0[1], S0[2], 0.053, 0.053, 0.053, 18, 12), bU);
-    add(loft([[0, .05, .052], [0.25, .05, .052], [0.55, .047, .049], [0.8, .043, .044], [1, .039, .04]].map(([k, a, b]) => onLine(S0, E0, k, a, b, s)), 20), bU);
-    add(ball(s * E0[0], E0[1], E0[2], 0.04, 0.04, 0.041, 16, 10), bF);
-    add(loft([[0, .039, .04], [0.18, .043, .045], [0.5, .037, .038], [0.8, .03, .031], [1, .025, .025]].map(([k, a, b]) => onLine(E0, W0, k, a, b, s)), 20), bF);
-    add(ball(s * W0[0], W0[1], W0[2], 0.026, 0.026, 0.022, 14, 8), bH);
-    const hand = [[0.0, .026, .02], [0.2, .034, .019], [0.42, .041, .016], [0.65, .04, .015], [0.85, .031, .013], [1.0, .018, .009]].map(([k, a, b]) => ring(W0[1] - k * 0.165, a, b, s * W0[0], W0[2] + 0.002 + (k > 0.6 ? 0.004 : 0)));
+    add(ball(s * S0[0], S0[1], S0[2], 0.062, 0.06, 0.063, 20, 14), bU);
+    add(loft([[0, .06, .062], [0.25, .06, .062], [0.55, .056, .058], [0.8, .053, .054], [1, .05, .051]].map(([k, a, b]) => onLine(S0, E0, k, a, b, s)), 22), bU);
+    add(loft([[0.5, .055, .057], [0.5, .0615, .0635], [0.62, .06, .062], [0.62, .053, .055]].map(([k, a, b]) => onLine(S0, E0, k, a, b, s)), 22), bU + LITE);
+    add(ball(s * E0[0], E0[1], E0[2], 0.051, 0.051, 0.052, 18, 12), bF);
+    add(loft([[0, .05, .051], [0.25, .051, .052], [0.6, .046, .047], [0.84, .042, .043]].map(([k, a, b]) => onLine(E0, W0, k, a, b, s)), 22), bF);
+    add(loft([[0.8, .038, .039], [0.8, .046, .047], [0.93, .045, .046], [0.93, .03, .031]].map(([k, a, b]) => onLine(E0, W0, k, a, b, s)), 22), bF + DARK);
+    add(loft([[0.9, .028, .029], [1, .027, .026]].map(([k, a, b]) => onLine(E0, W0, k, a, b, s)), 16), bF + DARK);
+    add(ball(s * W0[0], W0[1], W0[2], 0.029, 0.029, 0.025, 14, 8), bH + DARK);
+    const hand = [[0.0, .028, .023], [0.2, .037, .022], [0.42, .043, .019], [0.65, .041, .018], [0.85, .032, .015], [1.0, .019, .01]].map(([k, a, b]) => ring(W0[1] - k * 0.165, a, b, s * W0[0], W0[2] + 0.002 + (k > 0.6 ? 0.004 : 0), 2.4));
     hand.push(ring(W0[1] - 0.178, 0, 0, s * W0[0], W0[2] + 0.006));
-    add(loft(hand, 16), bH);
-    add(ball(s * (W0[0] - 0.034), W0[1] - 0.05, W0[2] + 0.012, 0.012, 0.027, 0.013, 10, 8), bH);
-    if (s > 0) add(loft([ring(W0[1] - 0.09, 0.0058, 0.0058, W0[0], W0[2] + 0.005), ring(W0[1] - 0.19, 0.0058, 0.0058, W0[0], W0[2] + 0.005), ring(W0[1] - 0.201, 0.0032, 0.0032, W0[0], W0[2] + 0.005), ring(W0[1] - 0.205, 0, 0, W0[0], W0[2] + 0.005)], 8), bH);   // the stylus, on the hand's axis so the IK lands its tip
+    add(loft(hand, 16), bH + DARK);
+    add(ball(s * (W0[0] - 0.036), W0[1] - 0.05, W0[2] + 0.014, 0.014, 0.03, 0.015, 10, 8), bH + DARK);
+    if (s > 0) add(loft([ring(W0[1] - 0.09, 0.0058, 0.0058, W0[0], W0[2] + 0.005), ring(W0[1] - 0.19, 0.0058, 0.0058, W0[0], W0[2] + 0.005), ring(W0[1] - 0.201, 0.0032, 0.0032, W0[0], W0[2] + 0.005), ring(W0[1] - 0.205, 0, 0, W0[0], W0[2] + 0.005)], 8), bH + LITE);   // the stylus, on the hand's axis so the IK lands its tip
 
-    // legs (bone 0): tapered thigh, knee ball, calf, ankle ball, a low wedge of a shoe
-    add(loft([[0.96, .076, .082, .09, 0], [0.9, .078, .085, .09, 0], [0.8, .076, .082, .09, 0.001], [0.66, .068, .07, .09, 0.003], [0.55, .058, .06, .089, 0.005], [0.5, .054, .056, .088, 0.007]].map(([y, a, b, x, z]) => ring(y, a, b, s * x, z)), 22), 0);
-    add(ball(s * 0.088, 0.495, 0.008, 0.054, 0.054, 0.056, 16, 10), 0);
-    add(loft([[0.49, .053, .055, .088, 0.006], [0.4, .054, .061, .088, -0.004], [0.28, .045, .049, .087, -0.002], [0.16, .036, .038, .086, 0.001], [0.09, .033, .034, .086, 0.004]].map(([y, a, b, x, z]) => ring(y, a, b, s * x, z)), 22), 0);
-    add(ball(s * 0.086, 0.085, 0.004, 0.035, 0.035, 0.035, 14, 8), 0);
-    const foot = [[-0.078, 0, 0, 0.04], [-0.064, 0.026, 0.028, 0.03], [-0.03, 0.038, 0.04, 0.04], [0.02, 0.042, 0.036, 0.036], [0.09, 0.046, 0.028, 0.028], [0.15, 0.042, 0.022, 0.022], [0.2, 0.03, 0.016, 0.016], [0.222, 0, 0, 0.012]];
-    add(loft(foot.map(([z, a, b, cy], k) => ({ x: s * (0.088 + 0.012 * (z + 0.08)), y: cy, z, a, b, n: 2.4 })), 22, { axis: 'z' }), 0);
+    add(loft([[0.94, .08, .092, .088, 0], [0.86, .084, .094, .092, 0], [0.7, .077, .084, .096, 0.002], [0.5, .068, .074, .1, 0.006], [0.3, .064, .07, .102, 0.002], [0.15, .064, .071, .103, 0.002], [0.115, .066, .074, .103, 0.004], [0.112, .05, .056, .103, 0.004]].map(([y, a, b, x, z]) => ring(y, a, b, s * x, z, 2.3)), 24), 0 + DARK);
+    add(loft([ring(0.2, .047, .052, s * 0.103, 0), ring(0.1, .05, .058, s * 0.103, 0), ring(0.06, .046, .055, s * 0.103, 0)], 18), 0 + INKY);
+    const foot = [[-0.088, 0, 0, 0.05], [-0.08, 0.034, 0.036, 0.055], [-0.04, 0.047, 0.05, 0.068], [0.02, 0.05, 0.046, 0.066], [0.09, 0.054, 0.036, 0.055], [0.15, 0.053, 0.031, 0.05], [0.2, 0.043, 0.026, 0.045], [0.228, 0, 0, 0.038]];
+    add(loft(foot.map(([z, a, b, cy]) => ({ x: s * (0.103 + 0.05 * (z + 0.08)), y: cy, z, a, b, n: 2.6 })), 22, { axis: 'z' }), 0 + INKY);
+    add(boxPart(THREE, RoundedBox, 0.108, 0.024, 0.325, 0.011, s * 0.111, 0.013, 0.07, 0, s * 0.05, 0, 3), 0 + INKY);
   }
   const bodyGeo = pack(THREE, parts, true);
 
@@ -198,9 +217,10 @@ export function buildHuman(THREE, kit) {
   const bodyVS = /* glsl */`
     attribute float aBone;
     uniform mat4 uBones[${BONES}];
-    varying vec3 vN; varying vec3 vNl; varying vec3 vW; varying float vH;
+    varying vec3 vN; varying vec3 vNl; varying vec3 vW; varying float vH; varying float vT;
     ${FOG_V}
     void main() {
+      vT = aBone - floor(aBone + 0.5);
       mat4 B = uBones[int(aBone + 0.5)];
       vec4 p = B * vec4(position, 1.0);
       vNl = mat3(B) * normal;                       // normal in the figure's own frame (for the lamp)
@@ -214,7 +234,7 @@ export function buildHuman(THREE, kit) {
   const bodyMat = shader(bodyVS, /* glsl */`
     uniform vec3 uCol; uniform vec3 uDeep; uniform vec3 uHot;
     uniform float uGlow; uniform float uFlare; uniform float uSurge;
-    varying vec3 vN; varying vec3 vNl; varying vec3 vW; varying float vH;
+    varying vec3 vN; varying vec3 vNl; varying vec3 vW; varying float vH; varying float vT;
     ${FOG_F}
     void main() {
       vec3 N = normalize(vN);
@@ -227,7 +247,11 @@ export function buildHuman(THREE, kit) {
       float k = 0.4 + 0.6 * uGlow;
       float form = mix(0.8, 0.42 + 0.58 * ndl, smoothstep(0.4, 0.7, h));
       vec3 col = mix(uDeep, uCol, top) * form * (0.6 + 0.4 * top) * k * 1.15;
-      col += uHot * rim * (0.3 + 0.9 * uGlow) * (0.6 + 0.4 * top);
+      float lite = step(0.15, vT) * step(vT, 0.25);
+      float tone = vT < 0.05 ? 1.0 : vT < 0.15 ? 0.56 : vT < 0.25 ? 1.12 : 0.24;    // jacket · trousers · helmet and bands · boots, glasses
+      float shape = 0.62 + 0.55 * clamp(dot(normalize(vNl), normalize(vec3(-0.45, 0.62, 0.64))), 0.0, 1.0);   // a second, softer light, so that folds and edges read
+      col = col * tone * mix(1.0, shape, 0.85) + uHot * lite * (0.2 + 0.24 * shape);
+      col += uHot * rim * (0.3 + 0.9 * uGlow) * (0.6 + 0.4 * top) * (tone < 0.3 ? 0.45 : 0.8);
       float wv = exp(-pow((h - uSurge) * 6.5, 2.0)) * step(0.0, uSurge);
       col += uHot * wv * 0.5 + uCol * uFlare * 0.3;
       col = min(col, vec3(1.0));
@@ -235,7 +259,14 @@ export function buildHuman(THREE, kit) {
       ${FOG_FX}
     }`, { uBones, uCol: { value: RED }, uDeep: { value: DEEP }, uHot: { value: HOT }, uGlow: U.glow, uFlare: U.flare, uSurge: U.surge });
   const body = new THREE.Mesh(bodyGeo, bodyMat);
-  body.frustumCulled = false; body.name = 'mannequin';
+  body.frustumCulled = false; body.name = 'engineer';
+  // the shadow bends with the body
+  body.castShadow = true;
+  body.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  body.customDepthMaterial.onBeforeCompile = sh => {
+    sh.uniforms.uBones = uBones;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBone; uniform mat4 uBones[' + BONES + '];').replace('#include <begin_vertex>', 'vec3 transformed = (uBones[int(aBone + 0.5)] * vec4(position, 1.0)).xyz;');
+  };
   group.add(body);
   const A = { halo: { value: 0 }, beam: { value: 0 }, floor: { value: 0 }, ring: { value: 1 }, pulse: { value: -1 }, time: { value: 0 }, motes: { value: 0 } };
 

@@ -3,7 +3,7 @@
 // a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
 // computes every light pool in one shader, instanced beams, sprite glows, one shadow map that follows
 // the visitor (a slower machine redraws it every second or fourth frame).
-import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=steel';
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=human';
 
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -385,11 +385,11 @@ async function boot() {
       import('three'),
       import('./vendor/jsm/environments/RoomEnvironment.js'),
       import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
-      import('./actors.js?v=steel'),
-      import('./figures.js?v=steel').catch(() => null),
-      import('./stands.js?v=steel').catch(() => null),
-      import('./agents.js?v=steel'),
-      import('./order.js?v=steel'),
+      import('./actors.js?v=human'),
+      import('./figures.js?v=human').catch(() => null),
+      import('./stands.js?v=human').catch(() => null),
+      import('./agents.js?v=human'),
+      import('./order.js?v=human'),
     ]);
     ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
   } catch (err) { console.warn('three.js failed to load', err); return fail(); }
@@ -845,9 +845,9 @@ function fail() { no3d = true; document.documentElement.classList.add('no-webgl'
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
 if (!phone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
 /* the hall's line goes on through the page */
-import('./line.js?v=steel').then(m => m.mountLine()).catch(e => console.warn('line', e));
+import('./line.js?v=human').then(m => m.mountLine()).catch(e => console.warn('line', e));
 /* the hall multiplied: the picture of what all this is for */
-import('./halls.js?v=steel').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
+import('./halls.js?v=human').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
 /* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
 import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
 const moonHost = $('.moon-host');
