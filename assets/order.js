@@ -160,7 +160,7 @@ export function createOrderKit(THREE, kit) {
     for (let i = 0; i < a.count; i++) { const v = a.getX(i) / 0.31; a.setZ(i, 0.018 * v * v); } pg.computeVertexNormals();
     const paper = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ map: sheetTex, emissive: 0x8d949b, emissiveMap: sheetTex, side: THREE.DoubleSide, transparent: true }));
     const stamp = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.15), new THREE.MeshBasicMaterial({ map: stampTex, transparent: true, depthWrite: false, fog: true }));
-    stamp.position.set(-0.17, -0.12, 0.014); stamp.visible = false;
+    stamp.position.set(-0.17, -0.12, 0.014); stamp.visible = false; stamp.renderOrder = 1;          // always over the paper, whichever way the sheet is turned
     g.add(paper, stamp);
     return { g, paper, stamp };
   }
@@ -228,6 +228,9 @@ export function createOrderKit(THREE, kit) {
   return { geo, part: (lite = false) => make(true, lite ? small : geo), model: () => make(false), ghost, sheet, box, boxGeo, carrier, clock, jumps, ghostU, radiusAt, HALF, RAW };
 }
 
+/* at 06: the moment (in the station's progress) when the robot lets the billet go on the plate */
+export const PLACED = 0.613;
+
 /* ───────── the journey ─────────
    U is the order's clock: 0…10, a unit per station; the last 38 % of every unit is the ride to the next one.
    Poses are in each station's own space: position, rotation, scale. Stations 04, 05, 08 and 09 hold the part themselves. */
@@ -235,19 +238,19 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
   const V = (x, y, z) => new THREE.Vector3(x, y, z), H = PI / 2;
   const S = [
     { in: [1.9, 0.5, 0.9], p: [1.0, 1.28, 0.62], r: [-0.12, -0.16, 0.03], s: 1.35 },
-    { p: [0.62, 1.78, -0.15], r: [-0.1, 0, 0], s: 1.45 },
-    { p: [1.75, 1.0, -0.05], r: [-0.12, -0.2, 0.02], s: 1.25 },
+    { p: [0.62, 1.86, -0.3], r: [-0.1, 0, 0], s: 1.45 },
+    { p: [0.62, 1.66, -0.1], r: [-0.12, -0.05, 0.02], s: 1.25 },
     { p: [0.5, 0.61, 0.05], out: [0.5, 0.99, 0.05], r: [-H, 0, 0], ro: [0, 0, H], s: 1.15, so: 0.9 },
     { p: [0.3, 0.8, 0], r: [0, 0, 0], s: 0.95 },
-    { p: [0.95, 0.42, 1.0], r: [0, 0, 0], s: 0.62 },
+    { p: [1.55, 0.5104, 1.0], r: [0, 0, -H], s: 0.62, dock: [1.55, 0.23, 1.0], leave: 0.8 },
     { p: [1.3, 0.88, 0.15], r: [0, 0, -H], s: 0.62, dock: [1.3, 0.6, 0.15] },
     { p: [-1.62, 0.82, 0.55], r: [0, 0, -H], s: 0.62, dock: [-1.62, 0.54, 0.55], leave: 0.8 },
     { p: [-1.8, 0.711, 0.75], out: [-0.4, 0.69, -0.25], r: [0, 0, -H], ro: [0, 0, 0], s: 0.36, so: 1, dock: [-1.8, 0.54, 0.75], take: [-0.4, 0.51, 0.45] },
     { p: [0.7, 0.5, 1.2], r: [0, 0, 0], s: 1, sill: [0.7, 0.64, 0.66], into: [0.7, 0.64, -0.02], dock: [0.7, 0.32, 1.2] },
   ];
   // how the order sits on the plate during each ride: turned so, its centre this high over the plate (by its scale)
-  const SEAT = [...[0, 1, 2].map(() => ({ r: [-0.1, 0, 0], h: () => 0.36 })), { r: [0, 0, H], h: s => 0.022 + HALF * s }, { r: [0, 0, 0], h: s => 0.088 + 0.165 * s },
-    ...[5, 6, 7].map(() => ({ r: [0, 0, -H], h: s => 0.02 + HALF * s })), { r: [0, 0, 0], h: () => 0.18 }];
+  const SEAT = [...[0, 1, 2].map(() => ({ r: [-0.1, 0, 0], h: () => 0.36 })), { r: [0, 0, H], h: s => 0.022 + HALF * s }, 
+    ...[4, 5, 6, 7].map(() => ({ r: [0, 0, -H], h: s => 0.02 + HALF * s })), { r: [0, 0, 0], h: () => 0.18 }];
   const sheet = order.sheet(), model = order.model(), part = order.part(), ghost = order.ghost(false), box = order.box(), plate = order.carrier();
   box.close(1);
   const root = new THREE.Group(); root.add(sheet.g, model.g, part.g, ghost.g, box.g); scene.add(root, plate);
@@ -308,13 +311,12 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
       sheet.g.visible = U < 3.56;
       if (sheet.g.visible) {
         const o = own3 ? 1 - step(0.3, 0.55, q) : 1; sheet.paper.material.opacity = o;
-        const st = step(2.26, 2.36, U); sheet.stamp.visible = st > 0.01; sheet.stamp.scale.setScalar(2.2 - 1.2 * st); sheet.stamp.material.opacity = st * o;
+        const st = step(2.47, 2.55, U); sheet.stamp.visible = st > 0.01; sheet.stamp.scale.setScalar(2.2 - 1.2 * st); sheet.stamp.material.opacity = st * o;
       }
       model.g.visible = k === 3 && m > 0;
-      ghost.g.visible = (k === 4 && m > 0) || (k === 5 && q < 0.42) || k === 6;
-      ghost.u.uOwn.value = k === 5 ? 1 - step(0.3, 0.42, q) : k === 6 ? 0.0 : 1;
-      if (k === 6) ghost.g.visible = false;
-      part.g.visible = (k === 5 && q >= 0.34) || k === 6 || (k === 7 && m > 0);
+      ghost.g.visible = (k === 4 && m > 0) || (k === 5 && q < 0.68);
+      ghost.u.uOwn.value = k === 5 ? 1 - step(0.6, 0.68, q) : 1;                 // the model's ghost waits on the plate until steel stands in its place
+      part.g.visible = (k === 5 && q >= PLACED) || k === 6 || (k === 7 && m > 0);
       part.u.uCut.value = k === 7 ? 1 : 0;
       part.mesh.rotation.x = k === 7 ? 0 : 0.0;
       box.g.visible = (k === 8 && m > 0) || (k === 9 && q < 0.6);

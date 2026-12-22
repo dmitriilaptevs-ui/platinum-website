@@ -89,6 +89,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
     graphite: new THREE.MeshStandardMaterial({ color: 0x1c1f23, roughness: 0.38, metalness: 0.5 }),
     face: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.14, metalness: 0.6 }),
     platinum: new THREE.MeshStandardMaterial({ color: 0xe6e9ec, roughness: 0.26, metalness: 0.9 }),
+    raw: new THREE.MeshStandardMaterial({ color: new THREE.Color(0xe9ecef).multiplyScalar(0.45), roughness: 0.62, metalness: 0.88 }),   // steel as it comes: a billet before the cut
     card: new THREE.MeshLambertMaterial({ color: 0xf6f7f8, emissive: 0x5a6168 }),
     road: new THREE.MeshLambertMaterial({ color: 0x2b2f33 }),
     blob: new THREE.MeshBasicMaterial({ map: shadowTex, color: 0x000000, transparent: true, depthWrite: false, opacity: 0.5, fog: true }),
@@ -107,7 +108,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
   mats.coinFace = new THREE.MeshStandardMaterial({ map: coinFaceTex, bumpMap: coinBumpTex, bumpScale: 1.4, roughness: 0.24, metalness: 0.7 });
   mats.coinEdge = new THREE.MeshStandardMaterial({ map: coinEdgeTex, roughness: 0.26, metalness: 0.75 });
   mats.ruble = new THREE.MeshStandardMaterial({ color: 0xe61d32, roughness: 0.3, metalness: 0.2, emissive: 0x4a0410 });
-  const envMats = [mats.shell, mats.graphite, mats.face, mats.platinum, mats.coinFace, mats.coinEdge, mats.ruble];
+  const envMats = [mats.shell, mats.graphite, mats.face, mats.platinum, mats.raw, mats.coinFace, mats.coinEdge, mats.ruble];
 
   /* glows: additive sprites sharing four materials; the hall sets their strength from the darkness */
   const spriteMat = (hex) => new THREE.SpriteMaterial({ map: glowTex, color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
@@ -305,36 +306,45 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       const stand = makeStand('02', g);
       if (!stand) rbox(1.7, 0.07, 0.48, 0.03, mats.satin, 0.62, 0.035, 0, g);
       const work = { k: 0, growing: -1, cyc: 0, dark: 0, focus: 0 };
-      const cols = [], caps = [];
+      // the part itself, in five slices: whole on the bench, then drawn apart over the sockets, and every slice is lifted by
+      // the column of its own cost
+      const HF = order.HALF, SL = 2 * HF / 5, slices = [], cols = [];
       for (let k = 0; k < 5; k++) {
+        const x0 = -HF + k * SL, pr = [new THREE.Vector2(0, 0)], n = 56;
+        for (let i = 0; i <= n; i++) { const x = x0 + SL * i / n, th = x > -HF + 0.01 && x < -0.15 ? 0.007 * (2 * Math.abs(((x / 0.028) % 1 + 1) % 1 * 2 - 1) - 1) : 0; pr.push(new THREE.Vector2(order.radiusAt(x) + th, SL * i / n)); }
+        pr.push(new THREE.Vector2(0, SL));
+        const geo = new THREE.LatheGeometry(pr, mobile ? 28 : 44); geo.translate(0, -SL / 2, 0); geo.rotateZ(-PI / 2);
+        slices.push(mesh(geo, mats.sliceA || (mats.sliceA = Object.assign(mats.platinum.clone(), { side: THREE.DoubleSide, roughness: 0.3 })), 0, 0, 0, g));
         cols.push(cyl(0.075, 0.075, 1, mats.shell, 0.08 + k * 0.27, 0.5, 0, g, 28));
-        caps.push(cyl(0.077, 0.077, 0.012, mats.led, 0.08 + k * 0.27, 1, 0, g, 28));
       }
+      envMats.push(mats.sliceA);
       const total = rbox(1.45, 0.018, 0.018, 0.008, mats.led, 0.62, 1.4, 0.32, g);
-      const H = [0.5, 0.86, 0.32, 1.12, 0.66];
+      const HC = [0.4, 0.7, 0.26, 0.9, 0.54], SUM = 2.8;
+      const clk = order.clock(8, q => clamp(q / 0.56) * 7);
       const look = new THREE.Vector3();
       return (t, dt, ctx) => {
-        const cyc = ((t % 6.4) + 6.4) % 6.4 / 6.4;
+        const cyc = clk.tick(dt, progress(ctx, 1)).u / 8;
+        const home = cyc > 0.9 ? smooth((cyc - 0.9) / 0.1) : 0, apart = smooth(clamp((cyc - 0.03) / 0.11)) * (1 - smooth(clamp((cyc - 0.95) / 0.05)));
         let sum = 0, growing = -1;
         cols.forEach((c, k) => {
-          const lin = clamp((cyc - k * 0.12) / 0.14);
+          const lin = clamp((cyc - 0.15 - k * 0.12) / 0.14);
           if (lin > 0 && lin < 1) growing = k;
-          const grow = smooth(lin) * (cyc > 0.9 ? 1 - smooth((cyc - 0.9) / 0.1) : 1);
-          const h = Math.max(0.01, H[k] * grow);
-          c.scale.y = h; c.position.y = 0.07 + h / 2; caps[k].position.y = 0.075 + h; sum += h;
+          const h = Math.max(0.01, HC[k] * smooth(lin) * (1 - home)); sum += h;
+          c.scale.y = h; c.position.y = 0.07 + h / 2; c.visible = h > 0.02;
+          slices[k].position.set(THREE.MathUtils.lerp(0.62 + (k - 2) * SL, 0.08 + k * 0.27, apart), 0.07 + h + order.radiusAt(-HF + (k + 1) * SL - 0.004) + 0.05 * apart * (h < 0.02 ? 1 : 0) + 0.002, 0);
+          slices[k].rotation.x = 0;
         });
-        total.position.y = 0.2 + sum * 0.33; total.scale.x = 0.25 + 0.75 * clamp(sum / 3.46);
-        if (growing >= 0) look.set(0.08 + growing * 0.27, caps[growing].position.y, 0);
-        else look.set(0.62, total.position.y, 0.32);
+        total.position.y = 0.42 + sum * 0.36; total.scale.x = 0.25 + 0.75 * clamp(sum / SUM); total.visible = sum > 0.08;
+        if (growing >= 0) look.copy(slices[growing].position); else look.set(0.62, 0.5 + sum * 0.2, 0.1);
         agentTick(a, t, dt, look, growing >= 0 ? 0.5 : 0, growing >= 0 ? 1 : 0);
-        if (stand) { work.k = clamp(sum / 3.46); work.growing = growing; work.cyc = cyc; work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0; stand.update(t, dt, work); }
+        if (stand) { work.k = clamp(sum / SUM); work.growing = growing; work.cyc = cyc; work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0; stand.update(t, dt, work); }
       };
     },
 
     /* 03 — finance: red roubles and platinum coins rise from the vault and travel with the order */
     (g) => {
       ground(g);
-      const a = agent(g, 0.95, 0.5, -0.45);
+      const a = agent(g, 1.3, 0.35, -0.6);
       const prof = [[0, 0], [0.5, 0], [0.52, 0.025], [0.5, 0.62], [0.47, 0.66], [0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y));
       const stand = makeStand('03', g);
       if (!stand) {
@@ -345,12 +355,17 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       const work = { launch: 0, dark: 0, focus: 0 };
       // coins: each leaves the vault's mouth, flips through the air and lands flat on one of three stacks;
       // near the end of the count the stacks slide away with the order and the next count begins
-      const NC = mobile ? 12 : 18, STK = 3, C = 6.4, FLY = 0.8;
-      const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.026, mobile ? 28 : 40, 1), [mats.coinEdge, mats.coinFace, mats.coinFace], NC);
+      const NC = 18, STK = 1, C = 9, FLY = 0.8;
+      const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.107, 0.107, 0.026, mobile ? 28 : 40, 1), [mats.coinEdge, mats.coinFace, mats.coinFace], NC);
       g.add(coins);
-      const stacks = [V3(0.34, 0, 0.6), V3(0.64, 0, 0.36), V3(0.06, 0, 0.84)];
+      // one stack, exactly the billet's size: when it is complete, the money becomes the steel it has paid for
+      const stacks = [V3(0.46, 0.045, 0.62)];
+      cyl(0.2, 0.21, 0.045, mats.graphite, 0.46, 0.0225, 0.62, g, 40);
+      const steel = order.part(true); steel.u.uCut.value = 0; steel.g.scale.setScalar(0.62); steel.g.rotation.z = PI / 2; steel.g.position.set(0.46, 0.045 + 0.26, 0.62); g.add(steel.g);
+      const sweep = ring(0.135, 0.006, mats.led, 0.46, 0.1, 0.62, g);
+      const clk = order.clock(C, q => clamp(q / 0.54) * 7.2);
       const mouth = V3(-0.35, 0.6, 0);
-      const cs = Array.from({ length: NC }, (_, k) => ({ j: k % STK, l: Math.floor(k / STK), t0: 0.3 + k * (3.5 / NC), flips: 1 + (k % 2), yaw: rnd(0, PI), jx: rnd(-0.006, 0.006), jz: rnd(-0.006, 0.006), arc: rnd(0.8, 1.05) }));
+      const cs = Array.from({ length: NC }, (_, k) => ({ j: k % STK, l: Math.floor(k / STK), t0: 0.2 + k * (4.0 / NC), flips: 1 + (k % 2), yaw: rnd(0, PI), jx: rnd(-0.006, 0.006), jz: rnd(-0.006, 0.006), arc: rnd(0.55, 0.7) }));
       // roubles: solid, bevelled, red; they circle above the vault and swing as they turn to the room
       const shp = new THREE.Shape();
       shp.moveTo(0, 0); shp.lineTo(0.16, 0); shp.lineTo(0.16, 0.2); shp.lineTo(0.5, 0.2); shp.lineTo(0.5, 0.32); shp.lineTo(0.16, 0.32); shp.lineTo(0.16, 0.46); shp.lineTo(0.38, 0.46);
@@ -360,7 +375,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       shp.holes.push(bowl);
       const rubGeo = new THREE.ExtrudeGeometry(shp, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.022, bevelSegments: 3, curveSegments: mobile ? 10 : 16 });
       rubGeo.center();
-      const NR = mobile ? 3 : 5;
+      const NR = 1;                                                        // one sign over the vault
       const rub = new THREE.InstancedMesh(rubGeo, mats.ruble, NR);
       rub.frustumCulled = false;
       g.add(rub);
@@ -368,10 +383,12 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), yAx = V3(0, 1, 0);
       return (t, dt, ctx) => {
         let launch = 0;
-        const tc = ((t % C) + C) % C;
-        const away = smooth(clamp((tc - (C - 1.25)) / 0.95));
+        const tc = clk.tick(dt, progress(ctx, 2)).u;
+        const turn = smooth(clamp((tc - 5.3) / 1.1)), away = 0, gone = smooth(clamp((tc - (C - 0.9)) / 0.7));
+        steel.g.visible = turn > 0.001 && gone < 0.99; steel.u.uGrow.value = turn; steel.g.position.y = 0.305 - gone * 0.6;
+        sweep.visible = turn > 0.001 && turn < 0.999; sweep.position.y = 0.045 + turn * 0.52;
         cs.forEach((c, k) => {
-          const S = stacks[c.j], restY = 0.013 + c.l * 0.0275, f = (tc - c.t0) / FLY;
+          const S = stacks[c.j], restY = S.y + 0.0135 + c.l * 0.0289, f = (tc - c.t0) / FLY;
           let s = 1;
           if (f < 0) { v.copy(mouth); s = 0.001; e.set(0, 0, 0); }
           else if (f < 1) {
@@ -382,6 +399,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
             const b = f < 1.3 ? Math.sin((f - 1) / 0.3 * PI) * 0.012 * (1.3 - f) / 0.3 : 0;   // a small bounce as it lands
             v.set(S.x + c.jx, restY + b, S.z + c.jz); e.set(0, c.yaw, 0);
           }
+          if (turn > 0 && turn * 18 > c.l + 0.4) s = 0;                             // swept: this coin is steel now
           if (away > 0) { v.x += away * 1.5; v.y += Math.sin(away * PI) * 0.12; s *= 1 - away; }
           q.setFromEuler(e); sc.setScalar(Math.max(0.001, s));
           m4.compose(v, q, sc); coins.setMatrixAt(k, m4);
@@ -390,15 +408,15 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         const qf = faceCamera(g, ctx.camera);
         for (let k = 0; k < NR; k++) {
           const a0 = t * 0.42 + k * TAU / NR;
-          v.set(o.x + Math.cos(a0) * 0.82, 1.5 + Math.sin(t * 1.3 + k * 2.1) * 0.13, o.z + Math.sin(a0) * 0.82);
+          v.set(o.x, 1.32 + Math.sin(t * 1.3) * 0.04, o.z);
           q2.setFromAxisAngle(yAx, Math.sin(t * 0.9 + k * 1.3) * 0.75);
           q.copy(qf).multiply(q2);
-          sc.setScalar(0.4);
+          sc.setScalar(0.62);
           m4.compose(v, q, sc); rub.setMatrixAt(k, m4);
         }
         rub.instanceMatrix.needsUpdate = true;
-        look.y = 1.5 + Math.sin(t * 0.9) * 0.25;
-        agentTick(a, t, dt, look, 0.2, 0);
+        look.set(0.46, 0.15 + 0.4 * clamp(tc / 5), 0.62);
+        agentTick(a, t, dt, look, turn > 0 && turn < 1 ? 0.8 : 0.2, turn > 0 && turn < 1 ? 1 : 0);
         if (stand) { work.launch = launch; work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0; stand.update(t, dt, work); }
       };
     },
@@ -505,34 +523,45 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         rack.add(bars);
       }
       const work = { carry: 0, near: 0, ang: 0, dark: 0, focus: 0 };
+      // a cart with the hall's own arm on it: it reaches into the rack, takes one billet, drives to the line and stands the
+      // billet on the plate, in the ghost of the part
       const agv = new THREE.Group(); g.add(agv);
-      const agvSh = mesh(blobGeo, mats.blob, 0, 0.006, 0, agv); agvSh.rotation.x = -PI / 2; agvSh.scale.set(1.2, 0.85, 1);
-      rbox(0.95, 0.24, 0.62, 0.1, mats.shell, 0, 0.17, 0, agv);
-      rbox(0.02, 0.04, 0.42, 0.01, mats.led, 0.48, 0.17, 0, agv);
-      cyl(0.065, 0.065, 0.05, mats.graphite, 0.28, 0.315, 0, agv, 20);
-      const lring = ring(0.067, 0.008, mats.led, 0.28, 0.34, 0, agv);
-      halo(agv, glow.white, 0.3, 0.28, 0.36, 0);
-      const load = cyl(0.1, 0.1, 0.56, mats.platinum, -0.1, 0.39, 0, agv, 20); load.rotation.x = PI / 2;
-      const look = new THREE.Vector3(), PARK = V3(0.95, 0, 1.0), SLOT = V3(-0.36, 1.12, -0.7);
-      // for the order the robot stops at the line, and one bar leaves the rack: the model's ghost is filled with steel
-      const bar = order.part(true); bar.u.uCut.value = 0; bar.g.scale.setScalar(0.62); g.add(bar.g);
+      const agvSh = mesh(blobGeo, mats.blob, 0, 0.006, 0, agv); agvSh.rotation.x = -PI / 2; agvSh.scale.set(1.2, 0.95, 1);
+      rbox(0.86, 0.22, 0.6, 0.09, mats.shell, 0, 0.17, 0, agv);
+      rbox(0.7, 0.05, 0.46, 0.02, mats.graphite, 0, 0.055, 0, agv);
+      for (const s of [-1, 1]) rbox(0.02, 0.035, 0.4, 0.01, mats.led, s * 0.43, 0.17, 0, agv);
+      cyl(0.045, 0.045, 0.05, mats.graphite, 0.33, 0.3, 0.18, agv, 20);
+      const lring = ring(0.047, 0.006, mats.led, 0.33, 0.325, 0.18, agv);
+      const AS = 0.6, ra = arm(g, 0, 0, AS); ra.root.position.y = 0.275;
+      const bar = order.part(true); bar.u.uCut.value = 0; bar.g.scale.setScalar(0.62 / AS); bar.g.position.y = 0.12 / AS; bar.g.rotation.z = PI / 2; ra.held.add(bar.g);
+      // seconds · the cart's x, z · the grip from the cart: how far, how high, which way · the tool's pitch · the fingers
+      const KEY = [
+        [0.0, -0.36, 0.04, 0.42, 0.8, PI, PI / 2, 1], [0.6, -0.36, 0.04, 0.42, 0.577, PI, PI / 2, 1], [1.15, -0.36, 0.04, 0.75, 0.577, PI, PI / 2, 1],
+        [1.4, -0.36, 0.04, 0.75, 0.577, PI, PI / 2, 0], [1.6, -0.36, 0.04, 0.75, 0.62, PI, PI / 2, 0], [2.3, -0.36, 0.45, 0.4, 0.68, PI, PI / 2, 0],
+        [3.5, 0.74, 1.0, 0.81, 1.02, PI / 2, PI, 0], [4.15, 0.74, 1.0, 0.81, 0.6304, PI / 2, PI, 0], [4.4, 0.74, 1.0, 0.81, 0.6304, PI / 2, PI, 1],
+        [5.0, 0.74, 1.0, 0.81, 1.02, PI / 2, PI, 1], [5.4, 0.74, 1.0, 0.6, 1.05, PI / 2, PI, 1]];
+      const K = new Float64Array(8), out = [0, 0, 0, 0, 0], T0 = 0.04, T1 = 0.76;
+      const look = new THREE.Vector3(), P6 = new THREE.Vector3();
       let wait = 0;
       return (t, dt, ctx) => {
-        const ang = t * 0.45, q = progress(ctx, 5), here = q > -1 && q < 1.05;
-        wait = damp(wait, here ? 1 : 0, 1 - Math.exp(-dt * 3)); if (q >= 0 && here) wait = Math.max(wait, clamp(0.6 + q * 4));
-        agv.position.set(0.35 + Math.cos(ang) * 1.25, 0, 0.55 + Math.sin(ang) * 0.55).lerp(PARK, wait);
-        agv.rotation.y = -Math.atan2(Math.cos(ang) * 0.55, -Math.sin(ang) * 1.25) * (1 - wait);
-        const fly = smooth(clamp((q - 0.06) / 0.28));
-        bar.g.visible = here && q > 0.02 && q < 0.34;
-        bar.g.position.copy(SLOT).lerp(v1.set(PARK.x, 0.42, PARK.z), fly); bar.g.position.z += Math.sin(fly * PI) * 0.5; bar.g.position.y += Math.sin(fly * PI) * 0.12;
-        bar.g.rotation.y = (1 - fly) * PI / 2;
+        const q = progress(ctx, 5), here = q > -1 && q < 1.05, v = clamp((q - T0) / (T1 - T0)) * 5.4;
+        wait = damp(wait, here ? 1 : 0, 1 - Math.exp(-dt * 3)); if (q >= -0.1 && here) wait = Math.max(wait, clamp(0.7 + (q + 0.1) * 3));
+        let i = 0; while (i < KEY.length - 2 && KEY[i + 1][0] <= v) i++;
+        const A0 = KEY[i], B0 = KEY[i + 1], f = smooth(clamp((v - A0[0]) / (B0[0] - A0[0])));
+        for (let j = 1; j < 8; j++) K[j] = A0[j] + (B0[j] - A0[j]) * f;
+        // nobody near: it goes along the shelves and looks them over
+        const idle = [0, -0.9 + Math.sin(t * 0.35) * 0.55, 0.3, 0.44 + 0.05 * Math.sin(t * 0.9), 0.85 + 0.25 * Math.sin(t * 0.5), PI, PI / 2, 1];
+        for (let j = 1; j < 8; j++) K[j] = idle[j] + (K[j] - idle[j]) * wait;
+        agv.position.set(K[1], 0, K[2]); ra.root.position.x = K[1]; ra.root.position.z = K[2];
+        P6.set(K[1] + Math.sin(K[5]) * K[3], K[4], K[2] + Math.cos(K[5]) * K[3]);
+        const ps = solveArm(ra, P6, K[6], K[7], out); ps[0] = K[5]; setPose(ra, ps);
         lring.scale.setScalar(1 + 0.15 * Math.sin(t * 8));
-        load.visible = !here && Math.sin(ang) < 0.2;
-        // she watches the robot, and points at the bar she has chosen
-        if (bar.g.visible) look.copy(bar.g.position); else look.set(agv.position.x, 0.4, agv.position.z);
-        const near = bar.g.visible || (load.visible && agv.position.x < 0.4) ? 1 : 0;
+        const has = here && v >= 1.3;
+        bar.g.visible = has && q < orders.PLACED;
+        look.copy(P6);
+        const near = here && v > 0.4 && v < 1.6 ? 1 : 0;
         agentTick(a, t, dt, look, 0.2, near);
-        if (stand) { work.carry = here ? (q > 0.02 ? 1 : 0) : load.visible ? 1 : 0; work.near = near; work.ang = ang; work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0; stand.update(t, dt, work); }
+        if (stand) { work.carry = has ? 1 : 0; work.near = near; work.dark = ctx ? ctx.dark : 0; work.focus = ctx ? ctx.focus : 0; stand.update(t, dt, work); }
       };
     },
 

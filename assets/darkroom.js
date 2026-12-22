@@ -3,7 +3,7 @@
 // a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
 // computes every light pool in one shader, instanced beams, sprite glows, one shadow map that follows
 // the visitor (a slower machine redraws it every second or fourth frame).
-import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=carry';
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=steel';
 
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -385,11 +385,11 @@ async function boot() {
       import('three'),
       import('./vendor/jsm/environments/RoomEnvironment.js'),
       import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
-      import('./actors.js?v=carry'),
-      import('./figures.js?v=carry').catch(() => null),
-      import('./stands.js?v=carry').catch(() => null),
-      import('./agents.js?v=carry'),
-      import('./order.js?v=carry'),
+      import('./actors.js?v=steel'),
+      import('./figures.js?v=steel').catch(() => null),
+      import('./stands.js?v=steel').catch(() => null),
+      import('./agents.js?v=steel'),
+      import('./order.js?v=steel'),
     ]);
     ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
   } catch (err) { console.warn('three.js failed to load', err); return fail(); }
@@ -620,7 +620,7 @@ async function boot() {
   };
   buildPoses();
   /* while a station works the camera leans in; at 08 it goes up to the machine's window */
-  const PUSH = [.1, .06, .08, .2, .22, .12, .1, .44, .2, .26], AIM = { 9: V(.35, .7, 0), 7: V(.62, .92, .2), 3: V(.3, .95, 0), 4: V(.2, .9, 0) };
+  const PUSH = [.1, .2, .22, .2, .22, .12, .1, .44, .2, .26], AIM = { 1: V(.35, 1.0, 0), 2: V(.35, .95, .2), 5: V(.35, .75, .2), 9: V(.35, .7, 0), 7: V(.62, .92, .2), 3: V(.3, .95, 0), 4: V(.2, .9, 0) };
   const tp = new THREE.Vector3(), tl = new THREE.Vector3(), aim = new THREE.Vector3();
   function lean(k, amount) {
     if (mobileCam || amount <= 0) return;
@@ -705,7 +705,7 @@ async function boot() {
   const ctx = { dark: 0, L: 1, focus: 0, human: 0, camera, U: 0 };
   /* the order's clock follows the scroll at the pace of machinery, and works on by itself while the visitor stays:
      a click never skips the work, and a pause lets it finish. The ride (from 0.62) starts only with the scroll */
-  const O = { U: 0, at: -1, own: 0 }, PACE = [.14, .14, .14, .13, .12, .14, .14, .1, .16, .14], STAY = [.6, .6, .6, .6, .6, .6, .6, .8, .6, .6];   // 08 takes its time: the cut is the point
+  const O = { U: 0, at: -1, own: 0 }, PACE = [.14, .11, .1, .13, .12, .13, .14, .1, .16, .14], STAY = [.6, .6, .6, .6, .6, .8, .6, .8, .6, .6];   // 08 takes its time: the cut is the point
   function orderClock(dt, m) {
     const i = Math.min(N - 1, Math.floor(m.u)), fr = m.u - i;
     if (i !== O.at) { O.at = i; O.own = 0; }
@@ -845,9 +845,9 @@ function fail() { no3d = true; document.documentElement.classList.add('no-webgl'
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
 if (!phone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
 /* the hall's line goes on through the page */
-import('./line.js?v=carry').then(m => m.mountLine()).catch(e => console.warn('line', e));
+import('./line.js?v=steel').then(m => m.mountLine()).catch(e => console.warn('line', e));
 /* the hall multiplied: the picture of what all this is for */
-import('./halls.js?v=carry').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
+import('./halls.js?v=steel').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
 /* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
 import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
 const moonHost = $('.moon-host');

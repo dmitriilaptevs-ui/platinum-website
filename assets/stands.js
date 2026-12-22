@@ -577,10 +577,10 @@ export function createStands(THREE, kit) {
     solid(shell.geometry(), mats.shell, root);
     solid(face.geometry(), mats.face, root);
 
-    const bg = new THREE.CylinderGeometry(0.075, 0.075, 0.56, mobile ? 14 : 20); bg.rotateX(PI / 2);
-    const bars = new THREE.InstancedMesh(bg, mats.platinum, 12);
+    const bg = new THREE.CylinderGeometry(0.1066, 0.1066, 0.52, mobile ? 18 : 28); bg.rotateX(PI / 2);   // the same billet the order is made of
+    const bars = new THREE.InstancedMesh(bg, mats.raw, 12);
     const BM = bars.instanceMatrix.array;
-    for (let k = 0; k < 12; k++) { const o = k * 16; BM[o] = BM[o + 5] = BM[o + 10] = BM[o + 15] = 1; BM[o + 12] = RX - 0.54 + 0.36 * (k % 4); BM[o + 13] = SH[(k / 4) | 0] + 0.1; BM[o + 14] = RZ; }
+    for (let k = 0; k < 12; k++) { const o = k * 16; BM[o] = BM[o + 5] = BM[o + 10] = BM[o + 15] = 1; BM[o + 12] = RX - 0.54 + 0.36 * (k % 4); BM[o + 13] = SH[(k / 4) | 0] + 0.127; BM[o + 14] = RZ; }
     bars.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     root.add(bars);
 
@@ -602,7 +602,7 @@ export function createStands(THREE, kit) {
         // the empty slot: the bar leaves quickly (no overshoot below nothing) and returns with a settle
         const carry = work.carry ? 1 : 0;
         bar.t[0] = 1 - carry; bar.z[0] = carry ? 1 : 0.45; bar.run();
-        const sc = bar.x[0] < 0.001 ? 0.001 : bar.x[0];
+        const sc = carry || bar.x[0] < 0.001 ? 0.001 : bar.x[0];                     // gone the moment the robot has it
         if (Math.abs(sc - LS[0]) > 0.0005) { const o = EMPTY * 16; BM[o] = BM[o + 5] = BM[o + 10] = sc; bars.instanceMatrix.needsUpdate = true; LS[0] = sc; }
 
         const show = begin(work, false);
