@@ -3,7 +3,7 @@
 // a constant three-light rig (hemi + one directional + one gliding key), an unlit floor that
 // computes every light pool in one shader, instanced beams, sprite glows, one shadow map that follows
 // the visitor (a slower machine redraws it every second or fourth frame).
-import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=story';
+import { $, $$, clamp, store, setMeter, setHeaderTone } from './site.js?v=pipeline';
 
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -385,11 +385,11 @@ async function boot() {
       import('three'),
       import('./vendor/jsm/environments/RoomEnvironment.js'),
       import('./vendor/jsm/geometries/RoundedBoxGeometry.js'),
-      import('./actors.js?v=story'),
-      import('./figures.js').catch(() => null),
-      import('./stands.js?v=story').catch(() => null),
-      import('./agents.js?v=story'),
-      import('./order.js?v=story'),
+      import('./actors.js?v=pipeline'),
+      import('./figures.js?v=pipeline').catch(() => null),
+      import('./stands.js?v=pipeline').catch(() => null),
+      import('./agents.js?v=pipeline'),
+      import('./order.js?v=pipeline'),
     ]);
     ({ RoomEnvironment } = env); ({ RoundedBoxGeometry: RoundedBox } = rb); ({ createKit } = act);
   } catch (err) { console.warn('three.js failed to load', err); return fail(); }
@@ -620,7 +620,7 @@ async function boot() {
   };
   buildPoses();
   /* while a station works the camera leans in; at 08 it goes up to the machine's window */
-  const PUSH = [.1, .06, .08, .2, .22, .12, .1, .44, .2, 0], AIM = { 7: V(.62, .92, .2), 3: V(.3, .95, 0), 4: V(.2, .9, 0) };
+  const PUSH = [.1, .06, .08, .2, .22, .12, .1, .44, .2, .26], AIM = { 9: V(.35, .7, 0), 7: V(.62, .92, .2), 3: V(.3, .95, 0), 4: V(.2, .9, 0) };
   const tp = new THREE.Vector3(), tl = new THREE.Vector3(), aim = new THREE.Vector3();
   function lean(k, amount) {
     if (mobileCam || amount <= 0) return;
@@ -691,6 +691,15 @@ async function boot() {
   }
 
   const INK_D = new THREE.Color(0xbfe0ff), INK_L = new THREE.Color(0x2b3947);
+  const lampQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+  // where the hall's line leaves the last picture: the page's line starts there
+  function lineExit() {
+    const c = camera.clone(), p = new THREE.Vector3(), o = mobileCam ? [POSE.outM[0], POSE.outM[1]] : [POSE.outD[0], POSE.outD[1]];
+    c.position.copy(o[0]); c.lookAt(o[1]); c.updateMatrixWorld(true); c.updateProjectionMatrix(); c.projectionMatrix.elements[8] = mobileCam ? 0 : -2 * .192;
+    let x = null;
+    for (let i = 0; i <= 400 && x === null; i++) { curve.getPoint(1 - i / 400, p); p.y = 0.02; p.project(c); if (p.z < 1 && p.y < -0.98) x = p.x * 0.5 + 0.5; }
+    if (x !== null && x > 0.1 && x < 0.95) dispatchEvent(new CustomEvent('platinum:exit', { detail: x }));
+  }
   let curInit = false, simT = 2.3, rendered = 0;
   const curPos = new THREE.Vector3(), curLook = new THREE.Vector3();
   const ctx = { dark: 0, L: 1, focus: 0, human: 0, camera, U: 0 };
@@ -713,7 +722,7 @@ async function boot() {
 
   hall = {
     pending() { return pendingFrames > 0; },
-    resize() { resize(); buildPoses(); pendingFrames = 2; },
+    resize() { resize(); buildPoses(); pendingFrames = 2; lineExit(); },
     render(dt, dtMs, m) {
       if (pendingFrames > 0) pendingFrames--;
       renderer.info.reset();
@@ -745,6 +754,9 @@ async function boot() {
         fu.uPools.value[k].set(gp.x, gp.z, 2.9, pk * (0.23 + 0.39 * dark) * att);
         lamps.setColorAt(k, tmpC.setScalar(0.06 + 0.94 * pk * att));
         beams.setColorAt(k, tmpC.copy(BEAM_C).multiplyScalar(pk * (.004 + dark * .095) * att * (k === HUMAN ? 0 : 1)));
+        // the camera passes the lamp rings on its way out of the hall: one that is about to fill the frame is not drawn
+        const lk = Math.hypot(camera.position.x - gp.x, camera.position.y - 4.7, camera.position.z - gp.z) < 3.2 ? 0.0001 : 1;
+        if (lk !== o.lk) { o.lk = lk; lamps.setMatrixAt(k, tmpM.compose(tmpP.set(gp.x, 4.7, gp.z), lampQ, tmpT.setScalar(lk))); lamps.instanceMatrix.needsUpdate = true; }
         const vis = (overview || Math.abs(k - m.s) < 2.6 || (k === HUMAN && m.u > N - .5)) && camera.position.distanceTo(gp) > 4.2;
         o.g.visible = vis;
         if (vis) { ctx.focus = 1 - smoothstep(0.3, 1.2, Math.abs(m.s - k)); o.update(simT, dt, ctx); }
@@ -822,6 +834,7 @@ async function boot() {
       }
     },
   };
+  lineExit(); setTimeout(lineExit, 600);
   document.documentElement.classList.add('webgl');
   measure();
   W.at = performance.now();                                   // the hall is ready: wake it
@@ -831,8 +844,10 @@ function fail() { no3d = true; document.documentElement.classList.add('no-webgl'
 
 /* the gate: red smog over molten metal, with sparks (own small WebGL; CSS glow if unavailable) */
 if (!phone) import('./smog.js').then(m => m.mountSmog($('.gate'))).catch(() => { /* CSS fallback stays */ });
+/* the hall's line goes on through the page */
+import('./line.js?v=pipeline').then(m => m.mountLine()).catch(e => console.warn('line', e));
 /* the hall multiplied: the picture of what all this is for */
-import('./halls.js?v=story').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
+import('./halls.js?v=pipeline').then(m => m.mountHalls($('#dream'))).catch(() => { /* the headline stands alone */ });
 /* the living cable in the perimeter demo, and the moon at the end of the outlook (each keeps its CSS fallback) */
 import('./rope.js').then(m => { try { m.mountRope($('.rig')); } catch (e) { console.warn('rope', e); } }).catch(() => {});
 const moonHost = $('.moon-host');

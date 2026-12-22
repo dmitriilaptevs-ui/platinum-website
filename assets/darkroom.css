@@ -174,7 +174,7 @@ html:not(.js) .pipe-outro { position: static; opacity: 1; padding: 60px var(--gu
 .outro-lines { margin-top: clamp(16px, 2vw, 26px); max-width: 44ch; color: var(--steel); font-size: clamp(1rem, 1.35vw, 1.2rem); }
 
 /* everything after the pipeline sits on solid black above the canvas */
-.gate, .where, .fence, .dream, .contact, .foot { position: relative; z-index: 2; background: var(--void); padding: clamp(80px, 11vw, 170px) var(--gutter); }
+.gate, .where, .fence, .dream, .contact, .foot { position: relative; z-index: 2; background: var(--void); padding: clamp(72px, 8.5vw, 132px) var(--gutter); }
 
 /* ───── gate ───── */
 .gate { overflow: hidden; padding-bottom: calc(clamp(80px, 11vw, 170px) + 130px); }
@@ -637,3 +637,54 @@ html:not(.js) .pipe-outro { position: static; opacity: 1; padding: 60px var(--gu
 /* the halls: a band of its own between the outlook's headline and its steps */
 .halls { display: block; width: calc(100% + 2 * var(--gutter)); height: clamp(300px, 56vh, 620px); margin: clamp(20px, 4vh, 56px) calc(-1 * var(--gutter)) 0; pointer-events: none; -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .phone .halls { height: 300px; }
+
+/* her page: the live model takes the drawing's place once it is ready */
+.agent-3d { position: absolute; inset: -22% -26%; width: 152%; height: 144%; }
+.agent-face.has-3d { background: none; animation: none; }
+.agent-face.has-3d .agent-eye { display: none; }
+
+/* ───── one line through the page (line.js). It takes the place of the borders between the sections ───── */
+main { position: relative; }
+.has-line :is(.fence, .dream, .contact) { border-top: 0; }
+.line { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; overflow: visible; }
+.phone .line, .phone .line-order { z-index: 5; }
+.line path { fill: none; stroke-linecap: round; }
+.ln-dim { stroke: rgb(233 238 242 / .13); stroke-width: 1; }
+.ln-lit { stroke: url(#ln-ink); stroke-width: 1.6; filter: drop-shadow(0 0 5px rgb(190 220 255 / .5)); }
+.line-order { position: absolute; left: 0; top: 0; z-index: 3; width: 17px; height: 17px; border-radius: 4px; background: linear-gradient(#fff 0 46%, #aab4bd 46% 54%, #e9eef2 54%); box-shadow: 0 0 0 5px rgb(233 238 242 / .1), 0 0 26px 5px rgb(190 220 255 / .45); pointer-events: none; transition: opacity .35s, background-color .4s, box-shadow .4s; }
+.line-order[data-is='off'], .line-order[data-is='in'], .line-order[data-is='done'] { opacity: 0; }
+.line-order[data-is='red'] { background: var(--red); box-shadow: 0 0 0 6px rgb(230 29 50 / .2), 0 0 34px 10px rgb(230 29 50 / .6); }
+/* what the order wakes on its way */
+.has-line .gate-checks li { transition: color .5s; color: var(--steel); }
+.has-line .gate-checks li::before { transition: background .4s, box-shadow .4s, border-color .4s; background: #000; position: relative; z-index: 4; }
+.has-line .gate-checks li.on { color: var(--lumen); }
+.has-line .gate-checks li.on::before { background: var(--lumen); box-shadow: 0 0 12px var(--lumen); }
+.has-line .gate-today { margin-top: 14px; border-left-color: rgb(230 29 50 / .25); transition: border-color .5s, color .5s; }
+.has-line .gate-today.on { border-left-color: var(--red); color: var(--lumen); }
+.has-line :is(.where-list, .fence-proof) li { border-top-color: transparent; transition: opacity .8s var(--ease) var(--rv, 0ms), transform .9s var(--ease) var(--rv, 0ms); }
+.has-line .where-glyph { opacity: .35; transition: opacity .6s, filter .6s; }
+.has-line .where-list li.on .where-glyph { opacity: 1; filter: drop-shadow(0 0 9px rgb(190 220 255 / .65)); }
+.has-line :is(.where-list, .fence-proof) h3 { color: var(--steel); transition: color .6s; }
+.has-line :is(.where-list, .fence-proof) li.on h3 { color: var(--lumen); }
+.has-line .rig-fence { transition: border-color .8s, box-shadow .8s; }
+.has-line .rig.on .rig-fence { border-color: rgb(233 238 242 / .75); box-shadow: 0 0 60px rgb(150 190 235 / .13); }
+.has-line .path::before { display: none; }
+.has-line .path li::before { transition: background .4s, box-shadow .4s, opacity 1.6s; background: #000; z-index: 4; }
+.has-line .path li:not(.is-moon).on::before { background: var(--lumen); box-shadow: 0 0 12px var(--lumen); }
+.has-line .path li:not(.is-moon):not(.on)::before { background: #000; box-shadow: none; }
+.has-line .path .when { color: var(--steel); transition: color .5s; }
+.has-line .path li.on .when { color: var(--lumen); }
+.btn-red { transition: box-shadow .6s; }
+.btn-red.arrived { box-shadow: 0 0 0 7px rgb(230 29 50 / .18), 0 0 60px 8px rgb(230 29 50 / .5); }
+.rv { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease) var(--rv, 0ms), transform .9s var(--ease) var(--rv, 0ms), color .5s, border-color .5s; }
+.rv.is-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; } }
+/* the hall dissolves into the next section: no edge between them */
+.has-line .gate { -webkit-mask: linear-gradient(transparent, #000 130px); mask: linear-gradient(transparent, #000 130px); margin-top: -130px; padding-top: clamp(190px, 18vw, 270px); }
+.phone .has-line .gate { margin-top: 0; padding-top: 130px; }
+.phone .line-order { width: 13px; height: 13px; }
+/* the checks hang on the line: the words stand clear of it */
+.has-line .gate-checks-title { padding-left: 28px; }
+.has-line .gate-checks li { position: relative; padding-left: 28px; }
+.has-line .gate-checks li::before { position: absolute; left: 0; top: 19px; margin: 0; width: 8px; height: 8px; }
+.phone .has-line .gate-checks :is(li, .gate-checks-title) { padding-left: 22px; }

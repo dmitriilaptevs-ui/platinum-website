@@ -233,7 +233,7 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
     { p: [1.3, 0.92, 0.15], r: [0, 0, 0], s: 0.74 },
     { p: [-1.62, 0.52, 0.55], via: [-0.42, 0.95, 0.25], out: [0.74, 0.87, 0.02], r: [0, 0, -H], ro: [0, 0, 0], s: 0.62 },
     { p: [-1.8, 0.5, 0.75], out: [-0.4, 0.69, -0.25], r: [0, 0, -H], ro: [0, 0, 0], s: 0.36, so: 1 },
-    { p: [1.25, 0.42, 1.25], r: [0, 0, 0], s: 1, into: [1.25, 0.84, -0.1] },
+    { p: [0.7, 0.5, 1.2], r: [0, 0, 0], s: 1, sill: [0.7, 0.64, 0.66], into: [0.7, 0.64, -0.02] },
   ];
   const sheet = order.sheet(), model = order.model(), part = order.part(), ghost = order.ghost(false), box = order.box(), plate = order.carrier();
   box.close(1);
@@ -255,7 +255,9 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
       world(k, now.p, a); turn(k, now.r, qa); let s = now.s;
       if (m > 0) { if (now.out) world(k, now.out, a); if (now.ro) turn(k, now.ro, qa); if (now.so) s = now.so; }
       if (k === 0) { const i = step(0, 0.3, q); a.lerpVectors(world(0, now.in, b), world(0, now.p, d), i); a.y += Math.sin(i * PI) * 0.25; s *= 0.25 + 0.75 * i; }
-      if (k === 9) { const i = step(0.12, 0.42, q); a.lerpVectors(world(9, now.p, b), world(9, now.into, d), i); a.y += Math.sin(i * PI) * 0.2; }
+      if (k === 9) {                                                             // the plate lifts the box to the sill; from there it slides into the bay
+        a.lerpVectors(world(9, now.p, b), world(9, now.sill, d), step(0.03, 0.19, q)); a.lerp(world(9, now.into, d), step(0.2, 0.36, q));
+      }
       if (k < 3 || k === 6) a.y += live * (1 - m);
       root.position.copy(a); root.quaternion.copy(qa);
 
@@ -269,6 +271,7 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
         const w = k === 7 ? step(0.72, 1, m) : k === 8 ? 1 - step(0.05, 0.3, m) : 0;
         if (w > 0) { world(8, [-1.15, 0, 1.75], b); plate.position.x = lerp(plate.position.x, b.x, w); plate.position.z = lerp(plate.position.z, b.z, w); }
       }
+      if (k === 9) { a.lerpVectors(world(9, now.p, b), world(9, now.sill, d), step(0.03, 0.19, q)); a.lerp(world(9, [1.9, 0.5, 1.7], d), step(0.38, 0.56, q)); plate.position.copy(a); plate.position.y -= 0.185; plate.quaternion.copy(stations[9].g.quaternion); }
       if (k === 6 && m === 0) { plate.position.copy(a); plate.position.y = 0.3 + live; plate.quaternion.copy(stations[6].g.quaternion); }
       if (m > 0) {
         const carry = k < 3 ? 0.36 : k === 8 ? 0.17 : 0.12; c.y += carry;
@@ -296,9 +299,9 @@ export function createJourney(THREE, { kit, order, scene, stations, linePoint })
       part.g.visible = (k === 5 && q >= 0.34) || k === 6 || (k === 7 && m > 0);
       part.u.uCut.value = k === 7 ? 1 : 0;
       part.mesh.rotation.x = k === 7 ? 0 : 0.0;
-      box.g.visible = (k === 8 && m > 0) || (k === 9 && q < 0.44);
+      box.g.visible = (k === 8 && m > 0) || (k === 9 && q < 0.6);
       root.visible = sheet.g.visible || model.g.visible || ghost.g.visible || part.g.visible || box.g.visible;
-      plate.visible = k < 9 || q < 0.1;
+      plate.visible = true;
     },
   };
 }

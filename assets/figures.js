@@ -810,13 +810,40 @@ function truckAssets(THREE) {
 }
 
 export function buildTruck(THREE, kit) {
-  const { mats } = kit;
+  const { mats, RoundedBox: RB } = kit;
   const A = truckAssets(THREE);
+  // the near side has a loading door: the shell is cut there, a lit cargo bay stands behind it, the panel slides along the side
+  const DOOR = { x: 1.3, y: 0.83, w: 1.06, h: 0.72 };
+  const cut = mats.shell.clone();
+  cut.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTr = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTr;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec2 q = abs(vTr.xy - vec2(' + DOOR.x.toFixed(3) + ', ' + DOOR.y.toFixed(3) + ')) - vec2(' + (DOOR.w / 2 - 0.05).toFixed(3) + ', ' + (DOOR.h / 2 - 0.05).toFixed(3) + '); if (vTr.z > 0.25 && length(max(q, 0.0)) < 0.05) discard; }');
+  };
+  cut.customProgramCacheKey = () => 'truck-door';
+  kit.envMats?.push(cut);
   const shader = shaderFactory(THREE);
   const group = new THREE.Group(); group.name = 'figure-truck';
   const body = new THREE.Group(); body.name = 'truck-body'; group.add(body);
   const mk = (geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.name = name; body.add(m); return m; };
-  mk(A.shell, mats.shell, 'shell'); mk(A.glass, mats.face, 'glass'); mk(A.graphite, mats.graphite, 'graphite'); mk(A.lights, A.lightMat, 'lights');
+  mk(A.shell, cut, 'shell'); mk(A.glass, mats.face, 'glass'); mk(A.graphite, mats.graphite, 'graphite'); mk(A.lights, A.lightMat, 'lights');
+
+  const bay = new THREE.Group(); body.add(bay);
+  const slabOf = (w, h, d, mat, x, y, z, r = 0.01) => { const m = new THREE.Mesh(new RB(w, h, d, 2, r), mat); m.position.set(x, y, z); bay.add(m); return m; };
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0x7b848c, emissive: 0x3a4148 });
+  const BX = 1.3, BW = 2.0;
+  slabOf(BW, 0.02, 0.76, mats.graphite, BX, 0.455, 0); slabOf(BW, 0.02, 0.76, wallMat, BX, 1.235, 0); slabOf(BW, 0.8, 0.02, wallMat, BX, 0.85, -0.375);
+  slabOf(0.02, 0.8, 0.76, wallMat, BX - BW / 2, 0.85, 0); slabOf(0.02, 0.8, 0.76, wallMat, BX + BW / 2, 0.85, 0);
+  slabOf(1.5, 0.012, 0.03, mats.led, BX, 1.218, 0.1, 0.004);                                               // the bay's own light
+  for (const [x, y, z] of [[0.62, 0.625, -0.13], [0.62, 0.945, -0.13], [1.98, 0.625, -0.13]]) { slabOf(0.42, 0.31, 0.42, mats.shell, x, y, z, 0.03); slabOf(0.14, 0.06, 0.006, mats.led, x, y + 0.02, z + 0.213, 0.002); }
+  // the frame round the opening, and the sill the box slides over
+  for (const s of [-1, 1]) { slabOf(DOOR.w + 0.05, 0.022, 0.02, mats.face, DOOR.x, DOOR.y + s * (DOOR.h / 2 + 0.004), HW - 0.004, 0.006); slabOf(0.022, DOOR.h, 0.02, mats.face, DOOR.x + s * (DOOR.w / 2 + 0.004), DOOR.y, HW - 0.004, 0.006); }
+  slabOf(DOOR.w, 0.014, 0.1, mats.platinum, DOOR.x, 0.475, HW - 0.03, 0.004);
+  slabOf(DOOR.w * 2 + 0.1, 0.012, 0.012, mats.graphite, DOOR.x - DOOR.w / 2, DOOR.y + DOOR.h / 2 + 0.035, HW + 0.006, 0.004);   // the rail
+  const panel = slabOf(DOOR.w - 0.012, DOOR.h - 0.012, 0.022, mats.shell, DOOR.x, DOOR.y, HW - 0.008, 0.01);
+  const grip = new THREE.Mesh(new RB(0.02, 0.2, 0.014, 2, 0.006), mats.graphite); grip.position.set(DOOR.w / 2 - 0.08, -0.06, 0.016); panel.add(grip);
+  // 0 shut … 1 open: the panel comes out of its frame, then runs along the rail
+  function door(k) { const o = clamp(k / 0.18), s = sstep(0.14, 1, k); panel.position.z = HW - 0.008 + 0.034 * o; panel.position.x = DOOR.x - s * (DOOR.w + 0.02); bay.children.forEach(m => { if (m !== panel) m.visible = k > 0.001 || m.material === mats.graphite || m.material === mats.face; }); }
+  door(0);
 
   const NW = WHEELS.length;
   const wheels = new THREE.InstancedMesh(A.wheel, [mats.graphite, mats.platinum], NW);
@@ -868,5 +895,5 @@ export function buildTruck(THREE, kit) {
     body.position.y = Math.sin(t * 23) * 0.0011 * k;
     body.rotation.z = Math.sin(t * 5.7) * 0.0016 * k;
   }
-  return { group, update };
+  return { group, update, door };
 }

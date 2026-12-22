@@ -236,7 +236,7 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
     for (const wx of [-0.85, 0.85]) for (const wz of [-0.42, 0.42]) { const w = new THREE.Mesh(wheel, mats.graphite); w.rotation.x = PI / 2; w.position.set(wx, 0.17, wz); g.add(w); }
     return { group: g, update() {} };
   }
-  const figKit = { RoundedBox, mats: { shell: mats.shell, satin: mats.satin, graphite: mats.graphite, face: mats.face, platinum: mats.platinum, card: mats.card }, glowTex, fadeTex };
+  const figKit = { RoundedBox, envMats, mats: { led: mats.led, shell: mats.shell, satin: mats.satin, graphite: mats.graphite, face: mats.face, platinum: mats.platinum, card: mats.card }, glowTex, fadeTex };
   const makeHuman = (g) => { try { if (figures?.buildHuman) { const h = figures.buildHuman(THREE, figKit); g.add(h.group); return h; } } catch (e) { console.warn('figures: human', e); } return plainHuman(g); };
   const makeTruck = (g) => { try { if (figures?.buildTruck) { const t = figures.buildTruck(THREE, figKit); g.add(t.group); return t; } } catch (e) { console.warn('figures: truck', e); } return plainTruck(g); };
 
@@ -744,6 +744,9 @@ export function createKit(THREE, { mobile = false, RoundedBox, figures = null, s
         const dx = Math.abs(x - lastX); lastX = x;
         truck.group.position.x = x;
         truck.update(t, dt, dt > 0 && dx < 3 ? dx / dt : 0);
+        // the side door: open while the shipment goes in, shut before the truck moves
+        const dq = here && q >= -0.12 ? smooth(clamp((q + 0.12) / 0.17)) * (1 - smooth(clamp((q - 0.4) / 0.13))) : here ? 0 : smooth(clamp((f - 0.29) / 0.05)) * (1 - smooth(clamp((f - 0.53) / 0.05)));
+        truck.door?.(dq);
         fill.scale.x = f < 0.28 ? 0.001 : Math.max(0.001, load);
         fill.visible = fill.scale.x > 0.002;
         // watch the cab come in, the trailer while it loads, then see it off with a raised fin
